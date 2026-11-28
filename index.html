@@ -233,6 +233,11 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .nv{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .nvh{font-size:12.5px;font-weight:650;color:var(--muted);margin-bottom:4px}
+  .nvl{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:2px 0}
+  .nvl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .nvn{font-size:12.5px;color:var(--muted);font-style:italic;margin-top:4px}
 </style>
 </head>
 <body>
@@ -638,10 +643,19 @@ function changeLine(f){
 const verdictPill = f => f.verdict==="pass"?`<span class="pill p-green">${I.checkS} Checked: OK to post</span>`
   : f.verdict==="warn"?`<span class="pill p-amber">Checked: OK — review</span>`
   : f.verdict==="fail"?`<span class="pill" style="background:var(--red-bg);color:var(--red)">Blocked</span>` : "";
+// new vouchers to enter (action "add"): each with its Dr / Cr lines
+function newVouchers(f){
+  if(f.action!=="add"||!Array.isArray(f.after_lines)||!f.after_lines.length||!f.after_lines[0].lines) return "";
+  return f.after_lines.map(v=>`<div class="nv"><div class="nvh">Enter: ${esc(v.type)} · ${esc(dmy(v.date))}</div>
+    ${v.lines.map(l=>`<div class="nvl"><span>${esc(l.ledger)}</span><b>${esc(fmt(l.debit||l.credit))} ${l.debit?"Dr":"Cr"}</b></div>`).join("")}
+    ${v.narration?`<div class="nvn">${esc(v.narration)}</div>`:""}</div>`).join("");
+}
+const vouchersText = f => (f.action==="add"&&Array.isArray(f.after_lines)&&f.after_lines[0]&&f.after_lines[0].lines)
+  ? "\n"+f.after_lines.map(v=>`${v.type} ${dmy(v.date)}: `+v.lines.map(l=>`${l.ledger} ${fmt(l.debit||l.credit)} ${l.debit?"Dr":"Cr"}`).join("; ")).join("\n") : "";
 function fixBox(f){
   if(!f) return "";
   if(f.sure) return `<div class="fix ok"><div class="fh">${I.check} Suggested fix ${verdictPill(f)}</div>
-      <div class="fb">${esc(f.suggestion)}</div>${changeLine(f)}
+      <div class="fb">${esc(f.suggestion)}</div>${changeLine(f)}${newVouchers(f)}
       ${(f.errors||[]).map(e=>`<div class="ferr">✗ ${esc(e)}</div>`).join("")}</div>`;
   return `<div class="fix ask"><div class="fh">${I.sus} Needs your answer</div>
       <div class="fb">${esc(f.suggestion)}</div><div class="fq">${esc(f.question||"What is this, and which ledger should it go to?")}</div></div>`;
@@ -683,7 +697,7 @@ function itemView(idx){
         <span class="ghost-w" style="cursor:default">${esc(K.t)}</span></div>
       <div class="greet" style="margin-top:20px">${esc(it.book)}</div>
       <div class="h1">${esc(it.label)}</div>
-      <div class="sub">${syncLine()}${it.group?`<span>Under: ${esc(it.group)}</span>`:""}${fc.ready?`<span>${fc.ready} fixes ready</span>`:""}${fc.ask?`<span>${fc.ask} need your answer</span>`:""}</div>
+      <div class="sub">${syncLine()}${it.group?`<span>Under: ${esc(it.group)}</span>`:""}${fc.ready?`<span>${fc.ready} fix${fc.ready>1?"es":""} ready</span>`:""}${fc.ask?`<span>${fc.ask} need${fc.ask>1?"":"s"} your answer</span>`:""}</div>
     </div></div>
     <div class="wrap">
       <div class="panel up">
@@ -767,7 +781,7 @@ function downloadExcel(){
     amt=rowAmt(x);
     const rms=(REMARKS[x.it.key]||[]).filter(r=>(r.entry||"")===x.entry).map(r=>person(r.by)+": "+r.body).join("\n");
     return [x.it.book, x.date?dmy(x.date):"", x.vt, x.vno, from || x.it.label, to, amt, f.narration||"",
-      f.sure?f.suggestion:(f.question?("Answer given: see remarks. "+f.suggestion):(KINDS[x.it.kind].t+": "+x.it.label)),
+      f.sure?f.suggestion+vouchersText(f):(f.question?("Answer given: see remarks. "+f.suggestion):(KINDS[x.it.kind].t+": "+x.it.label)),
       f.verdict==="pass"?"OK to post":f.verdict==="warn"?"OK - review":f.verdict==="fail"?"Blocked":"",
       person(x.sh.by), new Date(x.sh.at).toLocaleDateString("en-GB"), rms]; });
   const blob=xlsx("Corrections", [head, ...rows], [26,11,10,9,24,22,13,40,60,12,11,11,50]);
