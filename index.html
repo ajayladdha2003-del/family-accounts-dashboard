@@ -37,7 +37,8 @@
   @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-  .up{animation:up .45s cubic-bezier(.2,.7,.2,1) both}
+  .anim .up{animation:up .45s cubic-bezier(.2,.7,.2,1) both}
+  .anim .bar i{animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
 
   /* hero */
   .hero{position:relative;overflow:hidden;color:#fff;
@@ -64,7 +65,7 @@
   .wrap{max-width:880px;margin:-68px auto 0;padding:0 16px 56px;position:relative;z-index:2}
 
   /* kpi tiles */
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
   @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
   .kpi{background:var(--card);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);
     border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
@@ -91,7 +92,7 @@
   .bname{font-weight:600;font-size:14.5px;line-height:1.3}
   .bmeta{font-size:12px;color:var(--muted);margin-top:2px}
   .bar{height:6px;border-radius:6px;background:var(--line);margin-top:7px;overflow:hidden;max-width:340px}
-  .bar i{display:block;height:100%;border-radius:6px;transform-origin:left;animation:grow .7s cubic-bezier(.2,.7,.2,1) both;
+  .bar i{display:block;height:100%;border-radius:6px;transform-origin:left;
     background:linear-gradient(90deg,#f59e0b,#ef4444)}
   .right{display:flex;align-items:center;gap:10px}
   .chev{color:var(--faint);transition:transform .2s,color .2s}
@@ -174,6 +175,47 @@
   .loader .spin{width:28px;height:28px;border-color:var(--line);border-top-color:var(--brand)}
   .auth .center{color:#fff;opacity:.8}
   .auth .loader .spin{border-color:rgba(255,255,255,.25);border-top-color:#67e8f9}
+
+  /* item detail, entries, remarks */
+  .tap{cursor:pointer}
+  .tap:hover .lbl{color:var(--brand);text-decoration:underline}
+  .under{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .rmc{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--brand);
+    background:color-mix(in srgb,var(--brand) 12%,transparent);padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:1px}
+  .p-done{background:var(--teal-bg);color:var(--teal)}
+  .st.done{background:var(--teal-bg);color:var(--teal)}
+  .btn.ok{border-color:var(--teal);color:var(--teal)}
+  .dh{padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border-top:1px solid var(--line)}
+  .dh .grow{flex:1;min-width:200px}
+  .dh .k{font-size:12px;color:var(--muted)}
+  .dh .v{font-size:15px;font-weight:650}
+  .thread{padding:4px 18px 14px}
+  .rm{padding:10px 12px;border-radius:12px;background:var(--bg);margin-top:8px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+  .rm b{font-weight:650}
+  .rm .t{color:var(--faint);font-size:12px;margin-left:6px}
+  .rmform{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+  .rmform textarea{flex:1;min-height:42px;resize:vertical;font:inherit;font-size:14px;color:var(--ink);background:var(--card);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:0}
+  .rmform textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+  .ent{padding:12px 18px;border-top:1px solid var(--line)}
+  .ent .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .ent .d{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:86px}
+  .ent .vt{font-size:12.5px;font-weight:600}
+  .ent .part{flex:1;min-width:160px;font-size:14px}
+  .ent .am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ent .am.dr{color:var(--red)} .ent .am.cr{color:var(--green)}
+  .ent .nar{font-size:12.5px;color:var(--muted);margin-top:4px;font-style:italic}
+  .rbtn svg,.rmc svg,.ghost-w svg{display:inline-block;vertical-align:-2px}
+  .ent .rbtn{font:inherit;font-size:12.5px;color:var(--brand);background:none;border:0;cursor:pointer;padding:4px 0;margin-top:2px}
+  .ent .thread{padding:0 0 4px}
+  .ent.has{background:color-mix(in srgb,var(--brand) 4%,transparent)}
+  .sum{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .sum b{color:var(--ink)}
+  .acct{padding:14px 18px;border-top:1px solid var(--line);cursor:pointer}
+  .acct:hover{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+  .acct .row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .acct .bk{font-size:12px;color:var(--muted)}
+  .acct .last{font-size:13px;color:var(--muted);margin-top:4px}
 </style>
 </head>
 <body>
@@ -243,31 +285,54 @@ async function rpc(fn, args){
   return (j && j.rows) || [];
 }
 
-// ---- data shaping (same signals as the checker) ----
+// ---- Tally wording: Dr / Cr exactly as Tally shows (Tally's own sign: minus = Dr) ----
+I.msg='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+I.sus='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>';
+const num = n => Number(n||0);
+const fmt = n => "₹"+Math.abs(Math.round(num(n)*100)/100).toLocaleString("en-IN",{maximumFractionDigits:2});
+const drcr = n => num(n)===0 ? "₹0" : fmt(n)+(num(n)<0?" Dr":" Cr");
+const inGroup = (r,g) => r.group===g || (Array.isArray(r.path) && r.path.includes(g));
+const isSusp = r => inGroup(r,"Suspense A/c") || /suspense/i.test(r.ledger||"");
+
+// ---- the checks (names as in Tally) ----
+const KINDS = {
+  suspense:        {t:"Suspense A/c", ic:"sus", c:"var(--red)", cb:"var(--red-bg)"},
+  wrong_group:     {t:"Suspense ledger under another group", ic:"sus", c:"var(--violet)", cb:"var(--violet-bg)"},
+  customer_credit: {t:"Sundry Debtors — Cr balance", ic:"in", c:"var(--red)", cb:"var(--red-bg)"},
+  supplier_debit:  {t:"Sundry Creditors — Dr balance", ic:"out", c:"var(--amber)", cb:"var(--amber-bg)"},
+  duplicate:       {t:"Duplicate ledger names", ic:"dup", c:"var(--blue)", cb:"var(--blue-bg)"}
+};
 const STOP=new Set(["pvt","ltd","limited","llp","private","p","the","and","co","company","services","service","inc","corporation"]);
 const toks = s => s.toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(t=>t&&!STOP.has(t));
 const letters = s => toks(s).map(t=>t.replace(/[0-9]/g,"")).join("");
 const digits = s => (s.match(/\d/g)||[]).join("");
 
 function tiles(rows){
-  let cash=0,recv=0,pay=0;
-  for(const r of rows){ const g=r.group||"", b=Number(r.closing)||0;
-    if(g==="Bank Accounts"||g==="Cash-in-Hand") cash+=-b;
-    else if(g.includes("Debtor")&&b<0) recv+=-b;
-    else if(g.includes("Creditor")&&b>0) pay+=b; }
-  return {cash_bank:Math.round(cash),receivables:Math.round(recv),payables:Math.round(pay)};
+  const t={bank:0,cash:0,debtors:0,creditors:0,suspense:0};
+  for(const r of rows){ const b=num(r.closing);
+    if(inGroup(r,"Bank Accounts")) t.bank+=b;
+    else if(inGroup(r,"Cash-in-Hand")) t.cash+=b;
+    else if(inGroup(r,"Sundry Debtors")) t.debtors+=b;
+    else if(inGroup(r,"Sundry Creditors")) t.creditors+=b;
+    if(isSusp(r)) t.suspense+=b; }
+  return t;
 }
 function flags(rows){
   const items=[];
-  for(const r of rows){ const g=r.group||"", b=Number(r.closing)||0, n=r.ledger||"";
-    if(g.includes("Debtor")&&b>0) items.push({kind:"customer_credit",label:n,amount:Math.round(b)});
-    else if(g.includes("Creditor")&&b<0) items.push({kind:"supplier_debit",label:n,amount:Math.round(-b)}); }
+  for(const r of rows){ const b=num(r.closing), n=r.ledger||"";
+    if(isSusp(r)){
+      if(b!==0) items.push({kind:"suspense",label:n,ledgers:[n],amount:b,group:r.group});
+      if(!inGroup(r,"Suspense A/c")) items.push({kind:"wrong_group",label:n,ledgers:[n],amount:null,group:r.group});
+    }
+    else if(inGroup(r,"Sundry Debtors")&&b>0) items.push({kind:"customer_credit",label:n,ledgers:[n],amount:b,group:r.group});
+    else if(inGroup(r,"Sundry Creditors")&&b<0) items.push({kind:"supplier_debit",label:n,ledgers:[n],amount:b,group:r.group});
+  }
   const names=rows.map(r=>r.ledger||""), seen=new Set();
   for(let i=0;i<names.length;i++){ const base=letters(names[i]),dig=digits(names[i]); if(base.length<5)continue;
     for(let k=i+1;k<names.length;k++){ const n2=names[k];
       if(n2!==names[i]&&letters(n2)===base&&digits(n2)===dig){ const pair=[names[i],n2].sort();
         const key=pair.join("||"); if(!seen.has(key)){seen.add(key);
-          items.push({kind:"duplicate",label:pair[0]+"  vs  "+pair[1],amount:null});}}}}
+          items.push({kind:"duplicate",label:pair[0]+"  vs  "+pair[1],ledgers:pair,amount:null,group:""});}}}}
   items.forEach(it=>it.id=it.kind+"|"+it.label);
   return items;
 }
@@ -281,35 +346,44 @@ async function loadData(quiet){
   const books = (await rpc("ask_books")).filter(b=>!isDemo(b.book));
   const out=[], all=[];
   for(const b of books){
-    const rows = await rpc("ask_ledgers",{book:b.book,max_rows:1000});
+    const rows = await rpc("ask_review",{book:b.book});
     const items = flags(rows);
     items.forEach(it=>{ it.book=b.book; it.key=b.book+"||"+it.id; it.idx=all.length; all.push(it); });
-    out.push({name:b.book, ...tiles(rows), items, to_review:items.length, last:b.last_checked||""});
+    out.push({name:b.book, t:tiles(rows), items, last:b.last_checked||""});
   }
-  const keepView = quiet && DATA && view!=null ? DATA.books[view] && DATA.books[view].name : null;
+  // keep whatever is open across a quiet refresh (match by name, not position)
+  const was = quiet && view ? {acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
   ITEMS=all; DATA={books:out, me};
-  view = keepView ? out.findIndex(b=>b.name===keepView) : (quiet ? view : null);
-  if(view<0) view=null;
+  if(was){ const bi=was.book?out.findIndex(b=>b.name===was.book):-1, ii=was.item?all.findIndex(x=>x.key===was.item):-1;
+    view = was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
+  else if(!quiet) view=null;
+  if(quiet) STMT={};
   await loadShared(true);
+  if(!quiet) animateOnce();
   render(); startTimers();
+  if(view && view.item!=null) loadStatements(ITEMS[view.item]);
 }
 
-// ---- shared status: saved in Supabase, the same for everyone ----
+// ---- shared status + remarks: saved in Supabase, the same for everyone ----
+let REMARKS = {}, STMT = {}, OPEN = {}, DRAFTS = {};
 async function loadShared(noRender){
-  const rows = await rpc("ask_corrections");
+  const [rows, rms] = await Promise.all([rpc("ask_corrections"), rpc("ask_remarks")]);
   const m={}; for(const r of rows) m[r.book+"||"+r.item]={status:r.status,by:r.by,at:r.at,note:r.note};
-  SHARED=m; lastSync=new Date();
+  const g={}; for(const r of rms){ const k=r.book+"||"+r.item; (g[k]=g[k]||[]).push(r); }
+  SHARED=m; REMARKS=g; lastSync=new Date();
   if(!noRender && !busy) render();
 }
 function startTimers(){
   clearInterval(pollTimer); clearInterval(booksTimer);
   pollTimer=setInterval(()=>{ if(token && !document.hidden) loadShared().catch(()=>{}); }, POLL_MS);
-  booksTimer=setInterval(()=>{ if(token && !document.hidden) loadData(true).catch(()=>{}); }, BOOKS_MS);
+  booksTimer=setInterval(()=>{ if(token && !document.hidden && !typing()) loadData(true).catch(()=>{}); }, BOOKS_MS);
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && token && DATA) loadShared().catch(()=>{}); });
 
 const stOf = it => (SHARED[it.key]||{}).status||"new";
-const active = b => b.items.filter(i=>["new","raised"].includes(stOf(i)));
+const active = b => b.items.filter(i=>["new","raised","done"].includes(stOf(i)));
+const rmsOf = (it,entry) => (REMARKS[it.key]||[]).filter(r=>(r.entry||"")===(entry||""));
+const rmCount = it => (REMARKS[it.key]||[]).length;
 async function setStatus(idx,st){
   const it=ITEMS[idx]; if(!it) return;
   const before=SHARED[it.key];
@@ -319,6 +393,19 @@ async function setStatus(idx,st){
   catch(e){ if(before) SHARED[it.key]=before; else delete SHARED[it.key]; toast("Not saved: "+e.message); }
   busy=false; render();
 }
+async function addRemark(idx, ei){
+  const it=ITEMS[idx]; if(!it) return;
+  const id="rm-"+idx+"-"+ei, box=document.getElementById(id); const body=(box&&box.value||"").trim();
+  if(!body){ toast("Write a remark first."); return; }
+  const entry = ei<0 ? "" : entryKey(stmtRows(it)[ei]);
+  const btn=document.getElementById("b"+id); if(btn){btn.disabled=true;btn.textContent="Saving…";}
+  try{
+    const r=await rpc("add_remark",{book:it.book,item:it.id,body,entry});
+    (REMARKS[it.key]=REMARKS[it.key]||[]).push(r[0]||{book:it.book,item:it.id,entry,body,by:DATA.me,at:new Date().toISOString()});
+    delete DRAFTS[id]; if(box) box.value=""; if(box) box.blur();
+  }catch(e){ toast("Not saved: "+e.message); }
+  render();
+}
 function toast(msg){
   const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t);
   setTimeout(()=>t.remove(),4000);
@@ -327,19 +414,25 @@ const ago = d => { if(!d) return ""; const s=(Date.now()-new Date(d))/1000;
   if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+" min ago"; if(s<86400) return Math.floor(s/3600)+" h ago";
   return new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short"}); };
 const hhmm = d => d ? d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) : "";
+const dmy = s => { const d=new Date(s); return isNaN(d)?esc(s):d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"2-digit"}).replace(/ /g,"-"); };
+const person = s => titleCase(String(s||"").split("@")[0]);
 
-// ---- name helpers ----
-function splitName(n){ // "AJAY KUMAR LADDHA - (from 1-Apr-26)" -> title + period
-  const m=String(n).match(/^(.*?)\s*-\s*\((.*)\)\s*$/);
-  return {title:m?m[1]:n, period:m?m[2]:""};
+// ---- entries (the ledger's vouchers, from Tally) ----
+const entryKey = r => r ? [r.date,r.voucher_type,r.voucher_number,r.n].join("|") : "";
+const stmtRows = it => it.ledgers.flatMap(l=>((STMT[it.book+"||"+l]||{}).rows||[]).map(r=>({...r,_ledger:l})));
+async function loadStatements(it){
+  for(const l of it.ledgers){ const k=it.book+"||"+l;
+    if(STMT[k] && (STMT[k].rows||STMT[k].loading)) continue;
+    STMT[k]={loading:true};
+    try{ STMT[k]={rows:await rpc("ask_statement",{book:it.book,ledger:l,max_rows:1000})}; }
+    catch(e){ STMT[k]={err:e.message}; }
+    render();
+  }
 }
-const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase()).replace(/\b(Llp|Huf)\b/g,w=>w.toUpperCase());
-function initials(t){ const w=toks(t).filter(x=>!/^\d/.test(x)); return ((w[0]||"?")[0]+((w[1]||"")[0]||"")).toUpperCase(); }
-const PAL=[["#6366f1","#22d3ee"],["#f59e0b","#ef4444"],["#10b981","#0ea5e9"],["#ec4899","#8b5cf6"],["#0ea5e9","#6366f1"],["#14b8a6","#84cc16"],["#f97316","#e11d48"],["#8b5cf6","#06b6d4"]];
-const greeting = () => { const h=new Date().getHours(); return h<12?"Good morning":h<17?"Good afternoon":"Good evening"; };
 
 // ---- sign in ----
 function signinView(err){
+  animateOnce();
   el().innerHTML=`<div class="auth"><form class="glass up" id="f">
     <div class="logo">₹</div>
     <h1>Family accounts</h1>
@@ -368,6 +461,7 @@ function signinView(err){
   });
 }
 function codeView(err){
+  animateOnce();
   el().innerHTML=`<div class="auth"><form class="glass up" id="f">
     <div class="logo">${I.shield}</div>
     <h1>Two-step sign-in</h1><div class="lead">Enter the 6-digit code from your authenticator app</div>
@@ -386,41 +480,61 @@ function codeView(err){
 function signOut(msg){
   if(token) fetch(BASE+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token}}).catch(()=>{});
   clearTimeout(tokTimer); clearInterval(pollTimer); clearInterval(booksTimer);
-  token=""; refreshTok=""; me=""; DATA=null; view=null; SHARED={}; ITEMS=[]; signinView(typeof msg==="string"?msg:"");
+  token=""; refreshTok=""; me=""; DATA=null; view=null; SHARED={}; REMARKS={}; STMT={}; OPEN={}; DRAFTS={}; ITEMS=[];
+  signinView(typeof msg==="string"?msg:"");
 }
 const syncLine = () => `<span class="live"><span class="dot"></span>Live · updated ${esc(hhmm(lastSync))}</span>`;
 
-// ---- render (overview + book) ----
-function render(){ el().innerHTML = view==null ? overview() : bookView(view); }
+// ---- render: overview · book · item (entries + remarks) · accountant list ----
+// view = null | {book:i} | {book:i, item:idx} | {acct:true}
+const typing = () => { const a=document.activeElement; return a && a.tagName==="TEXTAREA"; };
+function render(){
+  if(!DATA) return;
+  if(typing()) return;               // never wipe a remark being typed; the next refresh catches up
+  const y=scrollY;
+  el().innerHTML = view==null ? overview() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book);
+  scrollTo(0,y);
+}
+let animT=null;
+function animateOnce(){ const a=el(); a.classList.add('anim'); clearTimeout(animT); animT=setTimeout(()=>a.classList.remove('anim'),1100); }
+function go(v){ view=v; showReviewed=false; animateOnce(); render(); scrollTo(0,0); if(v && v.item!=null) loadStatements(ITEMS[v.item]); }
+function open_(i){ go(i==null?null:{book:i}); }
 const kpi=(icon,lab,val,c,cb,d,sm)=>`<div class="kpi up" style="--c:${c};--cb:${cb};animation-delay:${d}ms">
   <div class="ic">${icon}</div><div class="lab">${lab}</div><div class="val${sm?" sm":""}">${val}</div></div>`;
+const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase());
+function initials(t){ const w=toks(t).filter(x=>!/^\d/.test(x)); return ((w[0]||"?")[0]+((w[1]||"")[0]||"")).toUpperCase(); }
+const PAL=[["#6366f1","#22d3ee"],["#f59e0b","#ef4444"],["#10b981","#0ea5e9"],["#ec4899","#8b5cf6"],["#0ea5e9","#6366f1"],["#14b8a6","#84cc16"],["#f97316","#e11d48"],["#8b5cf6","#06b6d4"]];
+const greeting = () => { const h=new Date().getHours(); return h<12?"Good morning":h<17?"Good afternoon":"Good evening"; };
+const statusPill = s => s==="raised"?`<span class="st prog">● Raised</span>`:s==="done"?`<span class="st done">✓ Done in Tally</span>`:s==="fine"?`<span class="st rev">✓ It's fine</span>`:"";
 
 function overview(){
-  const books=DATA.books; let tr=0,pr=0,fi=0;
-  books.forEach(b=>b.items.forEach(i=>{const s=stOf(i); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="fine")fi++;}));
+  const books=DATA.books; let tr=0,pr=0,dn=0,fi=0;
+  books.forEach(b=>b.items.forEach(i=>{const s=stOf(i); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="done")dn++;else fi++;}));
   const max=Math.max(1,...books.map(b=>active(b).length));
   const order=books.map((b,i)=>({b,i,n:active(b).length})).sort((x,y)=>y.n-x.n);
-  const rows=order.map(({b,i,n},k)=>{const nm=splitName(b.name), pal=PAL[i%PAL.length];
+  const rows=order.map(({b,i,n},k)=>{const pal=PAL[i%PAL.length], sus=num(b.t.suspense);
     const right=n>0?`<span class="pill p-amber">${n} to review</span>`:`<span class="pill p-green">${I.checkS} Clear</span>`;
     const bar=n>0?`<div class="bar"><i style="width:${Math.max(6,Math.round(n/max*100))}%;animation-delay:${120+k*50}ms"></i></div>`:"";
+    const meta=sus!==0?`<div class="bmeta">Suspense A/c ${esc(drcr(sus))}</div>`:"";
     return `<div class="book up" style="animation-delay:${80+k*40}ms" onclick="open_(${i})">
-      <div class="av" style="--a1:${pal[0]};--a2:${pal[1]}">${esc(initials(nm.title))}</div>
-      <div><div class="bname">${esc(titleCase(nm.title))}</div>${nm.period?`<div class="bmeta">${esc(nm.period)}</div>`:""}${bar}</div>
+      <div class="av" style="--a1:${pal[0]};--a2:${pal[1]}">${esc(initials(b.name))}</div>
+      <div><div class="bname">${esc(b.name)}</div>${meta}${bar}</div>
       <div class="right">${right}<span class="chev">${I.chev}</span></div></div>`;}).join("");
   const who=titleCase(String(DATA.me||"").split("@")[0].replace(/[._-]+/g," ").replace(/\d+/g,"").trim()||"there");
   return `<div class="hero"><div class="in">
       <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
-        <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div>
+        <div style="display:flex;gap:8px"><button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>
+        <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div></div>
       <div class="greet">${greeting()},</div>
       <div class="h1">${esc(who)}</div>
       <div class="sub">${syncLine()}<span>${books.length} books</span><span>${tr} items to review</span></div>
     </div></div>
     <div class="wrap">
       <div class="kpis">
-        ${kpi(I.books,"Books",books.length,"#6366f1","color-mix(in srgb,#6366f1 14%,transparent)",0)}
-        ${kpi(I.alert,"To review",tr,"var(--amber)","var(--amber-bg)",60)}
-        ${kpi(I.clock,"In progress",pr,"var(--blue)","var(--blue-bg)",120)}
-        ${kpi(I.check,"Reviewed",fi,"var(--green)","var(--green-bg)",180)}
+        ${kpi(I.alert,"To review",tr,"var(--amber)","var(--amber-bg)",0)}
+        ${kpi(I.clock,"Raised",pr,"var(--blue)","var(--blue-bg)",60)}
+        ${kpi(I.check,"Done in Tally",dn,"var(--teal)","var(--teal-bg)",120)}
+        ${kpi(I.checkS,"It's fine",fi,"var(--green)","var(--green-bg)",180)}
       </div>
       <div class="panel up" style="animation-delay:120ms">
         <div class="ph"><h3>Your books</h3><span class="hint">Most items first · tap to open</span></div>
@@ -428,55 +542,138 @@ function overview(){
       </div>
     </div>`;
 }
+
 function bookView(i){
-  const b=DATA.books[i], nm=splitName(b.name);
-  const KINDS={
-    customer_credit:{t:"Customers showing a credit balance",ic:I.in,c:"var(--red)",cb:"var(--red-bg)"},
-    supplier_debit:{t:"Suppliers showing a debit balance",ic:I.out,c:"var(--amber)",cb:"var(--amber-bg)"},
-    duplicate:{t:"Possible duplicate ledgers",ic:I.dup,c:"var(--blue)",cb:"var(--blue-bg)"}};
-  const vis=x=>showReviewed||["new","raised"].includes(stOf(x));
+  const b=DATA.books[i];
+  const vis=x=>showReviewed||["new","raised","done"].includes(stOf(x));
   let secs="";
   for(const k in KINDS){ let it=b.items.filter(x=>x.kind===k&&vis(x)); if(!it.length)continue; const K=KINDS[k];
-    it.sort((x,y)=>(y.amount||0)-(x.amount||0));
-    secs+=`<div class="sech" style="--c:${K.c};--cb:${K.cb}"><span class="ic">${K.ic}</span>${K.t}<span class="n">${it.length}</span></div>`+it.map(row).join(""); }
+    it.sort((x,y)=>Math.abs(num(y.amount))-Math.abs(num(x.amount)));
+    secs+=`<div class="sech" style="--c:${K.c};--cb:${K.cb}"><span class="ic">${I[K.ic]}</span>${K.t}<span class="n">${it.length}</span></div>`+it.map(row).join(""); }
   const body=secs||`<div class="empty">${I.party} Nothing to review in this book.</div>`;
-  const rev=b.items.filter(x=>!["new","raised"].includes(stOf(x))).length;
-  const tog=rev?`<div class="foot"><button class="link" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} reviewed</button></div>`:"";
+  const rev=b.items.filter(x=>stOf(x)==="fine").length;
+  const tog=rev?`<div class="foot"><button class="link" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} marked "It's fine"</button></div>`:"";
+  const t=b.t;
   return `<div class="hero"><div class="in">
-      <div class="topbar"><button class="back" onclick="open_(null)" aria-label="Back">${I.back}</button>
+      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
         <button class="ghost-w" onclick="copyList(${i})">${I.copy} Copy raised list</button></div>
-      <div class="greet">${esc(nm.period||"Book")}</div>
-      <div class="h1">${esc(titleCase(nm.title))}</div>
+      <div class="h1" style="margin-top:22px">${esc(b.name)}</div>
       <div class="sub">${syncLine()}<span>${active(b).length} items to review</span></div>
     </div></div>
     <div class="wrap">
       <div class="kpis">
-        ${kpi(I.bank,"Cash & bank",inr(b.cash_bank),"var(--teal)","var(--teal-bg)",0,1)}
-        ${kpi(I.in,"Receivables",inr(b.receivables),"var(--blue)","var(--blue-bg)",60,1)}
-        ${kpi(I.out,"Payables",inr(b.payables),"var(--violet)","var(--violet-bg)",120,1)}
-        ${kpi(I.alert,"To review",active(b).length,"var(--amber)","var(--amber-bg)",180,1)}
+        ${kpi(I.bank,"Bank Accounts",drcr(t.bank),"var(--teal)","var(--teal-bg)",0,1)}
+        ${kpi(I.bank,"Cash-in-Hand",drcr(t.cash),"var(--teal)","var(--teal-bg)",40,1)}
+        ${kpi(I.in,"Sundry Debtors",drcr(t.debtors),"var(--blue)","var(--blue-bg)",80,1)}
+        ${kpi(I.out,"Sundry Creditors",drcr(t.creditors),"var(--violet)","var(--violet-bg)",120,1)}
+        ${kpi(I.sus,"Suspense A/c",drcr(t.suspense),num(t.suspense)?"var(--red)":"var(--green)",num(t.suspense)?"var(--red-bg)":"var(--green-bg)",160,1)}
       </div>
       <div class="panel up" style="animation-delay:120ms">
-        <div class="ph"><h3>Corrections to review</h3><span class="hint">Biggest first</span></div>
+        <div class="ph"><h3>To review</h3><span class="hint">Tap a ledger to see every entry and add remarks</span></div>
         ${body}${tog}
       </div>
     </div>`;
 }
-function row(i){
-  const s=stOf(i), sh=SHARED[i.key];
-  const amt=i.amount!=null?`<span class="amt">${inr(i.amount)}</span>`:`<span class="pill p-blue">duplicate</span>`;
-  let right;
-  if(s==="new") right=`<button class="btn pri" onclick="setStatus(${i.idx},'raised')">Raise</button><button class="btn" onclick="setStatus(${i.idx},'fine')">It's fine</button>`;
-  else if(s==="raised") right=`<span class="st prog">● In progress</span><button class="link" onclick="setStatus(${i.idx},'new')">Undo</button>`;
-  else right=`<span class="st rev">✓ Reviewed</span><button class="link" onclick="setStatus(${i.idx},'new')">Undo</button>`;
-  const who = sh ? `<span class="who">${s==="raised"?"Raised":"Marked fine"} by ${esc(titleCase(String(sh.by||"").split("@")[0]))} · ${esc(ago(sh.at))}</span>` : "";
-  return `<div class="item ${s==='fine'?'done':''}"><span class="name"><span class="lbl">${esc(i.label)}</span>${who}</span>${amt}<div class="acts">${right}</div></div>`;
+function actions(i){
+  const s=stOf(i);
+  if(s==="new") return `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise</button><button class="btn" onclick="event.stopPropagation();setStatus(${i.idx},'fine')">It's fine</button>`;
+  if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="event.stopPropagation();setStatus(${i.idx},'done')">Done in Tally</button><button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
+  return `${statusPill(s)}<button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
 }
-function open_(i){view=i;showReviewed=false;scrollTo(0,0);render();}
+function row(i){
+  const s=stOf(i), sh=SHARED[i.key], n=rmCount(i);
+  const amt=i.amount!=null?`<span class="amt">${esc(drcr(i.amount))}</span>`:i.kind==="duplicate"?`<span class="pill p-blue">duplicate</span>`:"";
+  const under=i.kind!=="duplicate"&&i.group?`<span class="under">Under: ${esc(i.group)}</span>`:"";
+  const who = sh ? `<span class="who">${s==="raised"?"Raised":s==="done"?"Done in Tally":"It's fine"} · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>` : "";
+  const rc = n?`<span class="rmc">${I.msg}${n}</span>`:"";
+  return `<div class="item tap ${s==='fine'?'done':''}" onclick="go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">
+    <span class="name"><span class="lbl">${esc(i.label)}</span>${rc}${under}${who}</span>${amt}<div class="acts">${actions(i)}</div></div>`;
+}
+function thread(it, entry, ei){
+  const list=rmsOf(it,entry), id="rm-"+it.idx+"-"+ei;
+  const items=list.map(r=>`<div class="rm"><b>${esc(person(r.by))}</b><span class="t">${esc(ago(r.at))}</span><br>${esc(r.body)}</div>`).join("");
+  return `<div class="thread">${items}
+    <div class="rmform"><textarea id="${id}" rows="1" maxlength="1000" placeholder="Write a remark…"
+      oninput="DRAFTS['${id}']=this.value">${esc(DRAFTS[id]||"")}</textarea>
+      <button class="btn pri" id="b${id}" onclick="addRemark(${it.idx},${ei})">Add remark</button></div></div>`;
+}
+function itemView(idx){
+  const it=ITEMS[idx], bi=DATA.books.findIndex(b=>b.name===it.book), K=KINDS[it.kind];
+  const ents=stmtRows(it);
+  const loading=it.ledgers.some(l=>!(STMT[it.book+"||"+l]||{}).rows && !(STMT[it.book+"||"+l]||{}).err);
+  const errs=it.ledgers.map(l=>(STMT[it.book+"||"+l]||{}).err).filter(Boolean);
+  let dr=0,cr=0; ents.forEach(e=>{const a=num(e.amount); if(a<0)dr+=-a; else cr+=a;});
+  const list = ents.length ? ents.map((e,ei)=>{ const a=num(e.amount), key=entryKey(e), n=rmsOf(it,key).length, ok=OPEN[it.key+"#"+key];
+      return `<div class="ent ${n?'has':''}"><div class="top">
+          <span class="d">${dmy(e.date)}</span><span class="vt">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
+          <span class="part">${esc(e.other_side||"")}${it.ledgers.length>1?`<span class="under">${esc(e._ledger)}</span>`:""}</span>
+          <span class="am ${a<0?'dr':'cr'}">${esc(fmt(a))} ${a<0?"Dr":"Cr"}</span></div>
+        ${e.narration?`<div class="nar">${esc(e.narration)}</div>`:""}
+        <button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):"Add remark"} ${ok?"▲":"▼"}</button>
+        ${ok?thread(it,key,ei):""}</div>`;}).join("")
+    : loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading entries from Tally…</div>`
+    : errs.length ? `<div class="empty" style="color:var(--red)">${esc(errs[0])}</div>`
+    : `<div class="empty" style="color:var(--muted)">No entries in this ledger.</div>`;
+  const s=stOf(it);
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="go({book:${bi}})" aria-label="Back">${I.back}</button>
+        <span class="ghost-w" style="cursor:default">${esc(K.t)}</span></div>
+      <div class="greet" style="margin-top:20px">${esc(it.book)}</div>
+      <div class="h1">${esc(it.label)}</div>
+      <div class="sub">${syncLine()}${it.group?`<span>Under: ${esc(it.group)}</span>`:""}</div>
+    </div></div>
+    <div class="wrap">
+      <div class="panel up">
+        <div class="dh">
+          <div class="grow"><div class="k">Closing balance</div><div class="v">${it.amount!=null?esc(drcr(it.amount)):"—"}</div></div>
+          <div class="acts">${actions(it)}</div>
+        </div>
+        <div class="ph" style="border-top:1px solid var(--line)"><h3>Remarks</h3><span class="hint">Everyone with access sees these · Sayan acts on them in Tally</span></div>
+        ${thread(it,"",-1)}
+      </div>
+      <div class="panel up" style="animation-delay:80ms">
+        <div class="ph"><h3>Entries</h3><span class="hint">${ents.length?ents.length+" entries from Tally":""}</span></div>
+        ${list}
+        ${ents.length?`<div class="sum"><span>Total</span><span><b>${esc(fmt(dr))} Dr</b> · <b>${esc(fmt(cr))} Cr</b></span></div>`:""}
+      </div>
+    </div>`;
+}
+function toggleEntry(idx,ei){ const it=ITEMS[idx], k=it.key+"#"+entryKey(stmtRows(it)[ei]); OPEN[k]=!OPEN[k]; render(); }
+
+function acctView(){
+  const list=ITEMS.filter(i=>["raised","done"].includes(stOf(i)) || rmCount(i)>0)
+    .map(i=>{ const r=REMARKS[i.key]||[], last=r[r.length-1], sh=SHARED[i.key];
+      return {i, last, when: new Date(Math.max(last?+new Date(last.at):0, sh?+new Date(sh.at):0))}; })
+    .sort((a,b)=>{ const o={raised:0,new:1,done:2,fine:3}; return (o[stOf(a.i)]-o[stOf(b.i)]) || (b.when-a.when); });
+  const rows=list.map(({i,last})=>{ const bi=DATA.books.findIndex(b=>b.name===i.book), s=stOf(i), n=rmCount(i);
+    return `<div class="acct" onclick="go({book:${bi},item:${i.idx}})">
+      <div class="bk">${esc(i.book)} · ${esc(KINDS[i.kind].t)}</div>
+      <div class="row1"><b style="flex:1">${esc(i.label)}</b>${i.amount!=null?`<span class="amt">${esc(drcr(i.amount))}</span>`:""}${statusPill(s)}${n?`<span class="rmc">${I.msg}${n}</span>`:""}</div>
+      ${last?`<div class="last"><b>${esc(person(last.by))}:</b> ${esc(last.body.length>140?last.body.slice(0,140)+"…":last.body)} <span class="t">· ${esc(ago(last.at))}</span></div>`:""}
+    </div>`;}).join("");
+  const raised=list.filter(x=>stOf(x.i)==="raised").length, done=list.filter(x=>stOf(x.i)==="done").length;
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button></div>
+      <div class="greet" style="margin-top:20px">For Sayan</div>
+      <div class="h1">Accountant list</div>
+      <div class="sub">${syncLine()}<span>${raised} raised</span><span>${done} done in Tally</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="kpis">
+        ${kpi(I.clock,"Raised — to fix in Tally",raised,"var(--blue)","var(--blue-bg)",0)}
+        ${kpi(I.check,"Done in Tally — waiting for sync",done,"var(--teal)","var(--teal-bg)",60)}
+      </div>
+      <div class="panel up" style="animation-delay:80ms">
+        <div class="ph"><h3>Raised or with remarks</h3><span class="hint">Tap to see entries and reply</span></div>
+        ${rows||`<div class="empty">${I.party} Nothing raised yet.</div>`}
+      </div>
+    </div>`;
+}
 function toggleRev(){showReviewed=!showReviewed;render();}
 function copyList(i){const b=DATA.books[i];const raised=b.items.filter(x=>stOf(x)==="raised");
   if(!raised.length){alert("Raise some items first.");return;}
-  const t=`Corrections to raise — ${b.name} (${raised.length}):\n`+raised.map((x,k)=>`${k+1}. ${x.label}${x.amount!=null?" ("+inr(x.amount)+")":""}`).join("\n");
+  const t=`Corrections to raise — ${b.name} (${raised.length}):\n`+raised.map((x,k)=>{const r=REMARKS[x.key]||[];
+    return `${k+1}. ${KINDS[x.kind].t}: ${x.label}${x.amount!=null?" ("+drcr(x.amount)+")":""}`+r.filter(m=>!m.entry).map(m=>`\n   - ${person(m.by)}: ${m.body}`).join("");}).join("\n");
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert("Copied "+raised.length+" item(s)."),()=>prompt("Copy:",t));
   else prompt("Copy:",t);}
 
