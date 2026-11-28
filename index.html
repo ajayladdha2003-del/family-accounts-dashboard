@@ -233,6 +233,26 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .fg{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .filters select{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-left:auto}
+  .anote{font-size:12.5px;color:var(--muted);padding:10px 18px;border-bottom:1px solid var(--line)}
+  .arow{display:flex;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+  .arow:hover{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+  .arow.warn{background:var(--red-bg)}
+  .atime{font-size:12.5px;color:var(--muted);min-width:104px;font-variant-numeric:tabular-nums;padding-top:1px}
+  .amain{flex:1;min-width:0}
+  .atext{font-size:14px;word-break:break-word}
+  .arow.warn .atext{color:var(--red);font-weight:600}
+  .ameta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:3px}
+  .awho{font-weight:650;color:var(--ink)}
+  .adet{margin-top:8px;font-size:12.5px;overflow-x:auto;word-break:break-word}
+  .adet table{border-collapse:collapse;width:100%}
+  .adet th,.adet td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .adet tr.chg td{background:var(--amber-bg)}
+  @media (max-width:560px){.arow{flex-direction:column;gap:2px}.atime{min-width:0}.filters select{margin-left:0}}
   .grps{padding:0 12px 12px}
   .grp{margin-top:12px}
   .gh{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px 8px;font-size:13px;font-weight:650;color:var(--muted);letter-spacing:.2px}
@@ -399,10 +419,11 @@ async function loadData(quiet){
     out.push({name:b.book, t:tiles(rows), items, last:b.last_checked||""});
   }
   // keep whatever is open across a quiet refresh (match by name, not position)
-  const was = quiet && view ? {acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
-  ITEMS=all; DATA={books:out, me};
+  const was = quiet && view ? {activity:view.activity, acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
+  let power=""; try{ const ma=await rpc("ask_my_access"); power=(ma[0]||{}).power||""; }catch(e){}
+  ITEMS=all; DATA={books:out, me, power};
   if(was){ const bi=was.book?out.findIndex(b=>b.name===was.book):-1, ii=was.item?all.findIndex(x=>x.key===was.item):-1;
-    view = was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
+    view = was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
   else if(!quiet) view=null;
   if(quiet) STMT={};
   await loadShared(true);
@@ -550,7 +571,7 @@ function render(){
   if(!DATA) return;
   if(typing()) return;               // never wipe a remark being typed; the next refresh catches up
   const y=scrollY;
-  el().innerHTML = view==null ? overview() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book);
+  el().innerHTML = view==null ? overview() : view.activity ? activityView() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book);
   scrollTo(0,y);
 }
 let animT=null;
@@ -581,7 +602,7 @@ function overview(){
   const who=titleCase(String(DATA.me||"").split("@")[0].replace(/[._-]+/g," ").replace(/\d+/g,"").trim()||"there");
   return `<div class="hero"><div class="in">
       <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
-        <div style="display:flex;gap:8px"><button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>
         <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div></div>
       <div class="greet">${greeting()},</div>
       <div class="h1">${esc(who)}</div>
@@ -802,6 +823,101 @@ function acctView(){
       <div class="panel up" style="animation-delay:80ms">
         <div class="ph"><h3>Raised</h3><span class="hint">Tap to see the entry, the fix and remarks</span></div>
         ${rows||`<div class="empty">${I.party} Nothing raised yet.</div>`}
+      </div>
+    </div>`;
+}
+
+// ---- Who did what (super-admins): what people looked at + every change in Supabase ----
+let ACT = {rows:null, err:"", days:7, show:"all", who:"", open:{}, loading:false};
+async function loadActivity(){
+  ACT.loading=true; ACT.err=""; render();
+  try{ ACT.rows=await rpc("ask_activity",{days:ACT.days,max_rows:2000}); }
+  catch(e){ ACT.err=e.message; ACT.rows=[]; }
+  ACT.loading=false; render();
+}
+function openActivity(){ ACT.open={}; go({activity:true}); loadActivity(); }
+function setAct(k,v){ ACT[k]=v; if(k==="days") loadActivity(); else render(); }
+const SAFE_VIA = v => v==="Signed in" || v==="WhatsApp bot" || v==="Tally sync" || /^Claude/.test(v||"");
+const needsLook = r => r.ok===false || !SAFE_VIA(r.via);
+const actWho = r => r.who ? person(r.who) : r.via;
+const VIEWS = {books:"Opened the list of books", review:"Opened a book", ledgers:"Viewed ledgers", statement:"Opened a ledger's entries",
+  outstanding:"Viewed outstanding", totals:"Viewed totals", pnl:"Viewed P&L", balance_sheet:"Viewed Balance Sheet", stock:"Viewed stock",
+  my_access:"Checked their access", set_correction:"Changed a review status", add_remark:"Added a remark", activity:"Opened Who did what"};
+function actText(r){
+  const d=r.detail||{}, n=r.new||{}, o=r.old||{};
+  if(r.kind==="view"){
+    const q=String(r.what||""); let t;
+    if(q.startsWith("wa:")) t="WhatsApp bot: "+q.slice(3).replace(/_/g," ");
+    else if(q.startsWith("manage:")) t="People admin: "+q.slice(7).replace(/_/g," ");
+    else t=VIEWS[q]||q;
+    const bits=[d.book,d.ledger,d.status?("→ "+d.status):"",d.item?String(d.item).split("#")[0].split("|").slice(1).join(" "):""].filter(Boolean);
+    return t+(bits.length?" — "+bits.join(" · "):"")+(r.ok===false?" (refused: "+(r.note||"")+")":"");
+  }
+  const [tbl,op]=String(r.what||"").split(":"), name=n.name||o.name||"";
+  const ch=(r.changed||[]).filter(x=>!["alter_id","master_id"].includes(x));
+  const vch=v=>[v.voucher_type,v.voucher_number,v.date?dmy(v.date):"",v.amount!=null?fmt(v.amount):""].filter(Boolean).join(" ");
+  if(tbl==="public.tally_vouchers"){
+    if(op==="insert") return "New voucher in Tally: "+vch(n);
+    if(n.is_deleted===true) return "Voucher deleted in Tally ("+(r.detail&&r.detail.key?"":"")+"changed fields: is_deleted)";
+    return "Voucher changed in Tally"+(ch.length?": "+ch.join(", "):"");
+  }
+  if(tbl==="public.tally_ledgers"||tbl==="public.tally_groups"||tbl==="public.tally_stock_items"||tbl==="public.tally_masters"){
+    const what={ "public.tally_ledgers":"Ledger","public.tally_groups":"Group","public.tally_stock_items":"Stock item","public.tally_masters":"Master"}[tbl];
+    if(op==="insert") return "New "+what.toLowerCase()+" in Tally: "+name;
+    if(n.is_deleted===true) return what+" deleted in Tally"+(name?": "+name:"");
+    return what+" changed"+(name?" ("+name+")":"")+(ch.length?": "+ch.join(", "):"");
+  }
+  if(tbl==="public.tally_companies") return "Company details changed"+(ch.length?": "+ch.join(", "):"");
+  if(tbl==="access.people") return op==="insert"?"Login added: "+(n.short_name||n.name||""):op==="delete"?"Login removed: "+(o.short_name||o.name||""):"Login changed ("+(n.short_name||o.short_name||"")+"): "+ch.join(", ");
+  if(tbl==="access.person_books") return op==="delete"?"Book access removed":"Book access given";
+  if(tbl==="access.person_areas") return (op==="delete"?"Area access removed: ":"Area access given: ")+(n.area||o.area||"");
+  if(tbl==="access.corrections") return op==="delete"?"Review status cleared":"Review status set to "+(n.status||"");
+  if(tbl==="access.fixes") return (op==="insert"?"Suggestion saved: ":"Suggestion updated: ")+String(n.item_id||o.item_id||"").split("|").slice(1).join(" ");
+  if(tbl==="access.ledger_area") return "Ledger access area set";
+  if(tbl==="access.areas") return "Access areas changed";
+  if(tbl==="tally_private.agent_secrets") return "Sync secret "+(op==="insert"?"added":op==="delete"?"removed":"changed");
+  return (op||"")+" "+(tbl||"");
+}
+function actDetail(r){
+  if(r.kind!=="change") return r.detail?`<div class="adet">${esc(JSON.stringify(r.detail))}</div>`:"";
+  const keys=[...new Set([...Object.keys(r.old||{}),...Object.keys(r.new||{})])].filter(k=>!["updated_at","last_run_id"].includes(k));
+  if(!keys.length) return "";
+  return `<div class="adet"><table><tr><th>Field</th><th>Before</th><th>After</th></tr>${keys.map(k=>{const a=(r.old||{})[k],b=(r.new||{})[k];
+    const f=v=>v==null?"—":typeof v==="object"?JSON.stringify(v):String(v);
+    return `<tr class="${JSON.stringify(a)!==JSON.stringify(b)?"chg":""}"><td>${esc(k)}</td><td>${esc(f(a))}</td><td>${esc(f(b))}</td></tr>`;}).join("")}</table></div>`;
+}
+function activityView(){
+  const all=ACT.rows||[];
+  const whoList=[...new Set(all.map(actWho))].sort();
+  const rows=all.filter(r=>(ACT.show==="all"||(ACT.show==="change"&&r.kind==="change")||(ACT.show==="view"&&r.kind==="view")||(ACT.show==="look"&&needsLook(r)))
+    && (!ACT.who||actWho(r)===ACT.who));
+  const look=all.filter(needsLook).length, changes=all.filter(r=>r.kind==="change").length;
+  const chip=(k,v,label)=>`<button class="chip ${ACT[k]===v?"on":""}" onclick="setAct('${k}',${typeof v==="number"?v:"'"+v+"'"})">${label}</button>`;
+  const list = ACT.loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading…</div>`
+    : ACT.err ? `<div class="empty" style="color:var(--red)">${esc(ACT.err)}</div>`
+    : !rows.length ? `<div class="empty">${I.party} Nothing here for this period.</div>`
+    : rows.map((r,k)=>{ const id=r.at+"|"+k, warn=needsLook(r), op=ACT.open[id];
+      return `<div class="arow ${warn?"warn":""}" onclick="ACT.open['${id}']=!ACT.open['${id}'];render()">
+        <div class="atime">${esc(new Date(r.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}))}</div>
+        <div class="amain"><div class="atext">${warn?"⚠ ":""}${esc(actText(r))}</div>
+          <div class="ameta"><span class="awho">${esc(actWho(r))}</span>${r.who?`<span>${esc(r.via)}</span>`:""}${r.book?`<span>${esc(r.book)}</span>`:""}<span>${r.kind==="change"?"change":"view"}</span></div>
+          ${op?actDetail(r):""}</div></div>`;}).join("");
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
+        <button class="ghost-w" onclick="loadActivity()">${I.clock} Refresh</button></div>
+      <div class="greet" style="margin-top:20px">Supabase record</div>
+      <div class="h1">Who did what</div>
+      <div class="sub"><span>${all.length} events</span><span>${changes} changes</span><span>${look} need a look</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="panel up">
+        <div class="filters">
+          <div class="fg">${chip("days",1,"Today")}${chip("days",7,"7 days")}${chip("days",30,"30 days")}</div>
+          <div class="fg">${chip("show","all","Everything")}${chip("show","change","Changes")}${chip("show","view","Views")}${chip("show","look","⚠ Needs a look ("+look+")")}</div>
+          <select onchange="setAct('who',this.value)"><option value="">Everyone</option>${whoList.map(w=>`<option ${ACT.who===w?"selected":""}>${esc(w)}</option>`).join("")}</select>
+        </div>
+        <div class="anote">Changes are recorded from 28 Nov 2026. "Needs a look" = refused attempts, and changes made outside the dashboard, the Tally sync or Claude's tools (Supabase website, command line, secret key). Tap a row for details.</div>
+        ${list}
       </div>
     </div>`;
 }
