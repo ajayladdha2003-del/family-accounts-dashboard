@@ -233,6 +233,25 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .btabs{display:flex;gap:8px;margin-top:16px}
+  .btab{flex:1;font:inherit;font-size:14px;font-weight:600;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
+  .btab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tbc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 18px}
+  .tbk{border-radius:12px;padding:10px 12px;font-size:12.5px;display:flex;flex-direction:column}
+  .tbk b{font-size:20px} .tbk.green{background:var(--green-bg);color:var(--green)} .tbk.amber{background:var(--amber-bg);color:var(--amber)} .tbk.blue{background:var(--blue-bg);color:var(--blue)}
+  .tbq{flex:1;min-width:180px;font:inherit;font-size:14px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);outline:0}
+  .tbq:focus{border-color:var(--brand)}
+  .zl{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  .tbg{border-top:1px solid var(--line)}
+  .tbgh{display:flex;justify-content:space-between;padding:8px 18px;background:var(--bg);font-size:12.5px;font-weight:650;color:var(--muted)}
+  .tbr{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
+  .tbr:hover{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+  .tbr .tbn{flex:1;min-width:0;word-break:break-word}
+  .tbr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tbm{width:18px;height:18px;border-radius:50%;flex-shrink:0;display:grid;place-items:center}
+  .tbm.green{background:var(--green-bg);color:var(--green)} .tbm.green svg{width:11px;height:11px}
+  .tbm.amber{background:var(--amber)} .tbm.blue{background:var(--blue)}
+  .under.amber{color:var(--amber)} .under.blue{color:var(--blue)} .under.green{color:var(--green)}
   .topacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   .mobonly,.tabbar,.mcount{display:none}
   @media (max-width:640px){
@@ -414,7 +433,8 @@ const KINDS = {
   wrong_group:     {t:"Suspense ledger under another group", ic:"sus", c:"var(--violet)", cb:"var(--violet-bg)"},
   customer_credit: {t:"Sundry Debtors — Cr balance", ic:"in", c:"var(--red)", cb:"var(--red-bg)"},
   supplier_debit:  {t:"Sundry Creditors — Dr balance", ic:"out", c:"var(--amber)", cb:"var(--amber-bg)"},
-  duplicate:       {t:"Duplicate ledger names", ic:"dup", c:"var(--blue)", cb:"var(--blue-bg)"}
+  duplicate:       {t:"Duplicate ledger names", ic:"dup", c:"var(--blue)", cb:"var(--blue-bg)"},
+  change:          {t:"Change raised", ic:"msg", c:"var(--blue)", cb:"var(--blue-bg)"}
 };
 const STOP=new Set(["pvt","ltd","limited","llp","private","p","the","and","co","company","services","service","inc","corporation"]);
 const toks = s => s.toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(t=>t&&!STOP.has(t));
@@ -466,17 +486,19 @@ async function loadData(quiet){
     // one row per ledger: the "wrong group" problem shows inside that ledger's suspense item
     items.filter(w=>w.kind==="wrong_group").forEach(w=>{ const s=items.find(x=>x.kind==="suspense"&&x.label===w.label);
       if(s){ w.merged=s.idx; s.sibling=w.idx; } });
-    out.push({name:b.book, t:tiles(rows), items, last:b.last_checked||""});
+    out.push({name:b.book, t:tiles(rows), items, rows, last:b.last_checked||""});
   }
   // keep whatever is open across a quiet refresh (match by name, not position)
-  const was = quiet && view ? {health:view.health, hb:view.hb, activity:view.activity, acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
+  const was = quiet && view ? {health:view.health, hb:view.hb, activity:view.activity, acct:view.acct, tab:view.tab, from:view.from, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
   let power=""; try{ const ma=await rpc("ask_my_access"); power=(ma[0]||{}).power||""; }catch(e){}
   ITEMS=all; DATA={books:out, me, power};
   if(was){ const bi=was.book?out.findIndex(b=>b.name===was.book):-1, ii=was.item?all.findIndex(x=>x.key===was.item):-1;
-    view = was.health ? {health:true, hb:was.hb} : was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
+    view = was.health ? {health:true, hb:was.hb} : was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii, from:was.from} : bi>=0 ? {book:bi, tab:was.tab} : null; }
   else if(!quiet) view=null;
   if(quiet) STMT={};
   await loadShared(true);
+  // a ledger opened from the trial balance has no problem item; find it again after the reload
+  if(was && was.item && view && view.item==null){ const it=ITEMS.find(x=>x.key===was.item); if(it) view={book:view.book, item:it.idx, from:was.from}; }
   if(!quiet) animateOnce();
   render(); startTimers();
   if(view && view.item!=null) loadStatements(ITEMS[view.item]);
@@ -484,12 +506,21 @@ async function loadData(quiet){
 
 // ---- shared status + remarks: saved in Supabase, the same for everyone ----
 let REMARKS = {}, STMT = {}, OPEN = {}, DRAFTS = {}, FIXES = {};
+// a ledger that has no problem can still get a change raised on it
+function changeItem(book, ledger){
+  const key=book+"||change|"+ledger; let it=ITEMS.find(x=>x.key===key); if(it) return it;
+  const b=DATA&&DATA.books.find(x=>x.name===book); const r=b&&b.rows.find(x=>x.ledger===ledger);
+  it={kind:"change",label:ledger,ledgers:[ledger],amount:r?num(r.closing):null,group:r?r.group:"",book,id:"change|"+ledger,key,idx:ITEMS.length};
+  ITEMS.push(it); return it;
+}
 async function loadShared(noRender){
   const [rows, rms, fx] = await Promise.all([rpc("ask_corrections"), rpc("ask_remarks"), rpc("ask_fixes").catch(()=>[])]);
   const m={}; for(const r of rows) m[r.book+"||"+r.item]={status:r.status,by:r.by,at:r.at,note:r.note};
   const g={}; for(const r of rms){ const k=r.book+"||"+r.item; (g[k]=g[k]||[]).push(r); }
   const f={}; for(const r of fx) f[r.book+"||"+r.item+"#"+(r.entry||"")]=r;
   SHARED=m; REMARKS=g; FIXES=f; lastSync=new Date();
+  for(const k of [...Object.keys(m),...Object.keys(g)]){ const p=k.indexOf("||change|"); if(p<0) continue;
+    const book=k.slice(0,p), led=k.slice(p+9).split("#")[0]; changeItem(book, led); }
   if(!noRender && !busy) render();
 }
 function startTimers(){
@@ -616,7 +647,7 @@ const syncLine = () => `<span class="live"><span class="dot"></span>Live · upda
 
 // ---- render: overview · book · item (entries + remarks) · accountant list ----
 // view = null | {book:i} | {book:i, item:idx} | {acct:true}
-const typing = () => { const a=document.activeElement; return a && a.tagName==="TEXTAREA"; };
+const typing = () => { const a=document.activeElement; return a && (a.tagName==="TEXTAREA" || a.classList.contains("tbq")); };
 function tabBar(){
   const v=view||{}, cur = v.health?"health": v.activity?"activity": v.acct?"acct": "home";
   const t=(k,icon,label,fn)=>`<button class="tab ${cur===k?"on":""}" onclick="${fn}">${icon}<span>${label}</span></button>`;
@@ -703,14 +734,79 @@ function bookView(i){
         ${kpi(I.out,"Sundry Creditors",drcr(t.creditors),"var(--violet)","var(--violet-bg)",120,1)}
         ${kpi(I.sus,"Suspense A/c",drcr(t.suspense),num(t.suspense)?"var(--red)":"var(--green)",num(t.suspense)?"var(--red-bg)":"var(--green-bg)",160,1)}
       </div>
-      <div class="panel up" style="animation-delay:120ms">
+      <div class="btabs">
+        <button class="btab ${view.tab!=="tb"?"on":""}" onclick="go({book:${i}})">To review (${active(b).length})</button>
+        <button class="btab ${view.tab==="tb"?"on":""}" onclick="go({book:${i},tab:'tb'})">Trial balance</button>
+      </div>
+      ${view.tab==="tb" ? tbPanel(b,i) : `<div class="panel up" style="animation-delay:120ms">
         <div class="ph"><h3>To review</h3><span class="hint">Tap a ledger to open it</span></div>
         <div class="grps">${body}</div>${tog}
-      </div>
+      </div>`}
     </div>`;
+}
+// ---- Trial balance: every ledger, grouped like Tally, marked correct / to review / with Sayan ----
+let TBF = {q:"", show:"all", zero:false};
+const PRIMARY = ["Capital Account","Reserves & Surplus","Loans (Liability)","Secured Loans","Unsecured Loans","Current Liabilities","Duties & Taxes",
+  "Sundry Creditors","Provisions","Suspense A/c","Fixed Assets","Investments","Current Assets","Bank Accounts","Cash-in-Hand","Deposits (Asset)",
+  "Loans & Advances (Asset)","Sundry Debtors","Stock-in-Hand","Branch / Divisions","Sales Accounts","Direct Incomes","Indirect Incomes",
+  "Purchase Accounts","Direct Expenses","Indirect Expenses","Misc. Expenses (ASSET)"];
+const grank = r => { const p=[r.group,...(r.path||[])]; let best=99; p.forEach(g=>{ const k=PRIMARY.indexOf(g); if(k>=0&&k<best) best=k; }); return best; };
+function tbMark(b, r){
+  const flag=b.items.find(x=>x.merged==null && x.kind!=="change" && x.ledgers.includes(r.ledger));
+  const keys=[flag&&flag.key, b.name+"||change|"+r.ledger].filter(Boolean);
+  let sent=null;
+  for(const k in SHARED){ if(keys.some(x=>k===x||k.startsWith(x+"#")) && ["raised","done"].includes(SHARED[k].status)){ sent=SHARED[k]; break; } }
+  if(sent) return {m:"blue", t:(sent.status==="done"?"Done in Tally":"Sent to Sayan")+" · "+person(sent.by), it:flag};
+  if(flag && stOf(flag)!=="fine") return {m:"amber", t:"To review", it:flag};
+  return {m:"green", t:flag?"Marked fine":"", it:flag};
+}
+function tbRows(b){
+  return b.rows.map(r=>({...r, bal:num(r.closing), mk:tbMark(b,r)}))
+    .filter(r=>TBF.zero || Math.abs(r.bal)>0.004 || r.mk.m!=="green");
+}
+const LEDGERS_SEEN = [];
+function tbList(b, i){
+  const q=TBF.q.trim().toLowerCase();
+  const rows=tbRows(b).filter(r=>(TBF.show==="all"||(TBF.show==="ok"&&r.mk.m==="green")||(TBF.show==="bad"&&r.mk.m!=="green"))
+    && (!q || r.ledger.toLowerCase().includes(q) || String(r.group||"").toLowerCase().includes(q)));
+  const groups={}; rows.forEach(r=>{ const g=r.group||"(no group)"; (groups[g]=groups[g]||[]).push(r); });
+  const order=Object.keys(groups).sort((a,c)=>grank(groups[a][0])-grank(groups[c][0]) || a.localeCompare(c));
+  if(!order.length) return `<div class="empty" style="color:var(--muted)">No ledger matches.</div>`;
+  return order.map(g=>{ const list=groups[g].sort((x,y)=>Math.abs(y.bal)-Math.abs(x.bal)), tot=list.reduce((s,r)=>s+r.bal,0);
+    return `<div class="tbg"><div class="tbgh"><span>${esc(g)}</span><span>${esc(drcr(tot))}</span></div>
+      ${list.map(r=>{ let n=LEDGERS_SEEN.indexOf(r.ledger); if(n<0){ LEDGERS_SEEN.push(r.ledger); n=LEDGERS_SEEN.length-1; }
+        return `<div class="tbr" onclick="openLedger(${i},${n})">
+        <span class="tbm ${r.mk.m}">${r.mk.m==="green"?I.checkS:""}</span>
+        <span class="tbn">${esc(r.ledger)}${r.mk.t?`<span class="under ${r.mk.m}">${esc(r.mk.t)}</span>`:""}</span>
+        <b>${esc(drcr(r.bal))}</b><span class="lchev">${I.chev}</span></div>`; }).join("")}</div>`; }).join("");
+}
+function tbPanel(b, i){
+  const all=tbRows(b), ok=all.filter(r=>r.mk.m==="green").length, bad=all.filter(r=>r.mk.m==="amber").length, sent=all.filter(r=>r.mk.m==="blue").length;
+  let dr=0, cr=0; b.rows.forEach(r=>{ const v=num(r.closing); if(v<0) dr-=v; else cr+=v; });
+  const diff=Math.round((cr-dr)*100)/100;
+  const chip=(v,label)=>`<button class="chip ${TBF.show===v?"on":""}" onclick="TBF.show='${v}';render()">${label}</button>`;
+  return `<div class="panel up">
+    <div class="tbc"><div class="tbk green"><b>${ok}</b>correct</div><div class="tbk amber"><b>${bad}</b>to review</div><div class="tbk blue"><b>${sent}</b>with Sayan</div></div>
+    <div class="filters" style="border-top:1px solid var(--line)">
+      <input class="tbq" placeholder="Search ledger or group" value="${esc(TBF.q)}" oninput="TBF.q=this.value;document.getElementById('tblist').innerHTML=tbList(DATA.books[${i}],${i})">
+      <div class="fg">${chip("all","All")}${chip("ok","✓ Correct")}${chip("bad","● Not correct")}</div>
+      <label class="zl"><input type="checkbox" ${TBF.zero?"checked":""} onchange="TBF.zero=this.checked;render()"> Show ₹0 ledgers</label>
+    </div>
+    <div id="tblist">${tbList(b,i)}</div>
+    <div class="sum" style="font-weight:600"><span>Total</span><span>${esc(fmt(dr))} Dr · ${esc(fmt(cr))} Cr</span></div>
+    ${Math.abs(diff)>0.004?`<div class="anote" style="border:0">Dr and Cr differ by ${esc(drcr(diff))}: usually the difference in opening balances, or closing stock that is not in the ledgers.</div>`:""}
+  </div>`;
+}
+function openLedger(i, n){
+  const ledger=LEDGERS_SEEN[n], b=DATA.books[i], mk=tbMark(b, b.rows.find(r=>r.ledger===ledger)||{ledger});
+  const it = mk.it || changeItem(b.name, ledger);
+  go({book:i, item:it.idx, from:"tb"});
 }
 function actions(i){
   const s=stOf(i);
+  if(i.kind==="change" && s==="new") return rmsOf(i,"").length
+    ? `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise to Sayan</button>`
+    : `<span class="hint2">Write what to change in Remarks, then raise</span>`;
   if(s==="new") return `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise</button><button class="btn" onclick="event.stopPropagation();setStatus(${i.idx},'fine')">It's fine</button>`;
   if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="event.stopPropagation();setStatus(${i.idx},'done')">Done in Tally</button><button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
   return `${statusPill(s)}<button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
@@ -778,7 +874,8 @@ function entryActions(it, ei, entry, f){
   if(f && f.sure && f.verdict!=="fail") return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
   if(f && !f.sure) return hasAnswer ? `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`
                                     : `<span class="hint2">Answer below, then raise</span>`;
-  return `<button class="btn" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
+  if(!hasAnswer) return `<span class="hint2">Write what to change, then raise</span>`;
+  return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
 }
 function itemView(idx){
   const it=ITEMS[idx], bi=DATA.books.findIndex(b=>b.name===it.book), K=KINDS[it.kind];
@@ -804,7 +901,7 @@ function itemView(idx){
     : `<div class="empty" style="color:var(--muted)">No entries in this ledger.</div>`;
   const itemFix=fixOf(it,""), fc=fixCounts(it);
   return `<div class="hero"><div class="in">
-      <div class="topbar"><button class="back" onclick="go({book:${bi}})" aria-label="Back">${I.back}</button>
+      <div class="topbar"><button class="back" onclick="go({book:${bi}${it.kind==="change"||view.from==="tb"?",tab:'tb'":""}})" aria-label="Back">${I.back}</button>
         <span class="ghost-w" style="cursor:default">${esc(K.t)}</span></div>
       <div class="greet" style="margin-top:20px">${esc(it.book)}</div>
       <div class="h1">${esc(it.label)}</div>
