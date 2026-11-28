@@ -233,6 +233,26 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .hsi{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0}
+  .hsi.green{background:var(--green-bg);color:var(--green)} .hsi.red{background:var(--red-bg);color:var(--red)}
+  .hsi.amber{background:var(--amber-bg);color:var(--amber)} .hsi.grey{background:var(--line);color:var(--muted)}
+  .hpill{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px}
+  .hpill.green{background:var(--green-bg);color:var(--green)} .hpill.red{background:var(--red-bg);color:var(--red)}
+  .hpill.amber{background:var(--amber-bg);color:var(--amber)} .hpill.grey{background:var(--line);color:var(--muted)}
+  .lstat .d.red{--c:var(--red)}
+  .msel{font:inherit;font-size:13px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:7px 10px}
+  .msel option{color:#000}
+  .hbig{font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.15)}
+  .hbig.green{background:rgba(52,211,153,.25)} .hbig.red{background:rgba(248,113,113,.3)} .hbig.amber{background:rgba(251,191,36,.25)}
+  .hcheck{padding:14px 18px;border-top:1px solid var(--line)} .hcheck:first-child{border-top:0}
+  .hch{display:flex;gap:12px;align-items:flex-start}
+  .hcl{font-weight:650;font-size:14.5px} .hcd{font-size:13px;color:var(--muted);margin-top:2px}
+  .hitems{margin:10px 0 0 32px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .hitem{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13.5px}
+  .hitem+.hitem{border-top:1px solid var(--line)}
+  .hitem .hl{flex:1;min-width:0} .hitem b{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hitem.tapable{cursor:pointer} .hitem.tapable:hover{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+  @media (max-width:560px){.hitems{margin-left:0}}
   .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
   .fg{display:flex;gap:6px;flex-wrap:wrap}
   .chip{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
@@ -419,11 +439,11 @@ async function loadData(quiet){
     out.push({name:b.book, t:tiles(rows), items, last:b.last_checked||""});
   }
   // keep whatever is open across a quiet refresh (match by name, not position)
-  const was = quiet && view ? {activity:view.activity, acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
+  const was = quiet && view ? {health:view.health, hb:view.hb, activity:view.activity, acct:view.acct, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
   let power=""; try{ const ma=await rpc("ask_my_access"); power=(ma[0]||{}).power||""; }catch(e){}
   ITEMS=all; DATA={books:out, me, power};
   if(was){ const bi=was.book?out.findIndex(b=>b.name===was.book):-1, ii=was.item?all.findIndex(x=>x.key===was.item):-1;
-    view = was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
+    view = was.health ? {health:true, hb:was.hb} : was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii} : bi>=0 ? {book:bi} : null; }
   else if(!quiet) view=null;
   if(quiet) STMT={};
   await loadShared(true);
@@ -571,7 +591,7 @@ function render(){
   if(!DATA) return;
   if(typing()) return;               // never wipe a remark being typed; the next refresh catches up
   const y=scrollY;
-  el().innerHTML = view==null ? overview() : view.activity ? activityView() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book);
+  el().innerHTML = view==null ? overview() : view.health ? healthView() : view.activity ? activityView() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book);
   scrollTo(0,y);
 }
 let animT=null;
@@ -602,7 +622,7 @@ function overview(){
   const who=titleCase(String(DATA.me||"").split("@")[0].replace(/[._-]+/g," ").replace(/\d+/g,"").trim()||"there");
   return `<div class="hero"><div class="in">
       <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-w" onclick="openHealth()">${I.check} Book health</button>${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>
         <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div></div>
       <div class="greet">${greeting()},</div>
       <div class="h1">${esc(who)}</div>
@@ -920,6 +940,96 @@ function activityView(){
         ${list}
       </div>
     </div>`;
+}
+
+// ---- Book health: "Is this book correct?" for one month ----
+const lastMonth = () => { const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,7); };
+let HEALTH = {month:lastMonth(), rows:null, err:"", loading:false};
+async function loadHealth(){
+  HEALTH.loading=true; HEALTH.err=""; render();
+  try{ HEALTH.rows=await rpc("ask_health",{month:HEALTH.month}); }catch(e){ HEALTH.err=e.message; HEALTH.rows=[]; }
+  HEALTH.loading=false; render();
+}
+function openHealth(){ go({health:true}); loadHealth(); }
+function setHealthMonth(m){ HEALTH.month=m; loadHealth(); }
+const monthName = m => new Date(m+"-01T00:00:00").toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+const monthOptions = () => { const out=[], d=new Date(); d.setDate(1); for(let k=0;k<12;k++){ out.push(d.toISOString().slice(0,7)); d.setMonth(d.getMonth()-1);} return out; };
+const HS = {pass:{t:"Correct",c:"green",i:"✓"}, warn:{t:"Nearly — statements to check",c:"amber",i:"!"}, fail:{t:"Needs fixing",c:"red",i:"✗"},
+            pending:{t:"Not checked yet",c:"amber",i:"…"}, na:{t:"Not applicable",c:"grey",i:"–"}};
+const hsIcon = s => `<span class="hsi ${HS[s]?HS[s].c:"grey"}">${HS[s]?HS[s].i:"?"}</span>`;
+function lastSign(b){ const s=b.signoffs||[]; return s.length?s[s.length-1]:null; }
+function healthView(){
+  const rows=HEALTH.rows||[];
+  if(view.hb){ const b=rows.find(x=>x.book===view.hb); if(b) return healthBook(b); }
+  const ok=rows.filter(b=>b.status==="pass").length, bad=rows.filter(b=>b.status==="fail").length, nearly=rows.filter(b=>b.status==="warn").length;
+  const list = HEALTH.loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Checking all books…</div>`
+    : HEALTH.err ? `<div class="empty" style="color:var(--red)">${esc(HEALTH.err)}</div>`
+    : `<div class="rows">${rows.map(b=>{ const s=lastSign(b), st=HS[b.status]||HS.na;
+        const SHORT={suspense:"Suspense not ₹0",parties:"Debtors/Creditors wrong side",cash:"Cash went negative",salary:"Salary not booked",sync:"Data not up to date",bank:"Bank statements",card:"Card statements"};
+        const bad=(b.checks||[]).filter(c=>c.status==="fail").map(c=>`<span class="d red">${SHORT[c.key]}</span>`).join("");
+        const todo=(b.checks||[]).filter(c=>c.status==="pending"||c.status==="warn").map(c=>`<span class="d amber">${SHORT[c.key]}${c.status==="pending"?" to check":" being fixed"}</span>`).join("");
+        const icons=bad+todo;
+        return `<div class="lrow" onclick="go({health:true,hb:${esc(JSON.stringify(b.book))}})">
+          <div class="lmain"><div class="lname">${esc(b.book)}</div>
+            <div class="lstat"><span class="hpill ${st.c}">${esc(b.status==="na"?(b.note||st.t):st.t)}</span>
+              ${s?`<span class="d ${s.step==="approved"?"green":s.step==="checked"?"blue":"amber"}">${s.step==="approved"?"Approved":s.step==="checked"?"Checked":"Reopened"} · ${esc(person(s.by))}</span>`:""}</div>
+            ${icons?`<div class="lstat" style="margin-top:6px">${icons}</div>`:""}</div>
+          <span class="lchev">${I.chev}</span></div>`;}).join("")}</div>`;
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
+        <select class="msel" onchange="setHealthMonth(this.value)">${monthOptions().map(m=>`<option value="${m}" ${m===HEALTH.month?"selected":""}>${monthName(m)}</option>`).join("")}</select></div>
+      <div class="greet" style="margin-top:20px">Is this book correct?</div>
+      <div class="h1">Book health · ${esc(monthName(HEALTH.month))}</div>
+      <div class="sub"><span>${ok} correct</span><span>${nearly} nearly</span><span>${bad} need fixing</span></div>
+    </div></div>
+    <div class="wrap"><div class="panel up">
+      <div class="ph"><h3>Books</h3><span class="hint">Checked as at the last day of the month · tap a book</span></div>
+      <div class="grps" style="padding-top:4px">${list}</div>
+      <div class="anote" style="border-top:1px solid var(--line);border-bottom:0">${["suspense","parties","cash","salary","sync","bank","card"].map((k,i)=>`${i+1} ${({suspense:"Suspense ₹0",parties:"Debtors/Creditors right side",cash:"Cash never negative",salary:"Salary booked",sync:"Data up to date",bank:"Bank statements",card:"Card statements"})[k]}`).join(" · ")}</div>
+    </div></div>`;
+}
+function healthBook(b){
+  const st=HS[b.status]||HS.na, s=lastSign(b), sup=DATA.power==="super_admin";
+  const ITEMLINE = (c,i) => {
+    const bal=i.balance!=null?drcr(i.balance):"";
+    let extra="";
+    if(c.key==="parties") extra=({new:"not reviewed",raised:"sent to Sayan",done:"done in Tally",fine:"marked fine"})[i.review]||"";
+    if(c.key==="cash") extra="on "+dmy(i.date);
+    if(c.key==="bank"||c.key==="card") extra=i.matched===true?"statement matches":i.matched===false?("statement "+drcr(i.statement)+" — difference"):"statement not checked yet";
+    const it=ITEMS.find(x=>x.book===b.book&&x.ledgers&&x.ledgers[0]===i.ledger&&(c.key!=="parties"||x.kind===i.kind)&&(c.key!=="suspense"||x.kind==="suspense"));
+    const bi=DATA.books.findIndex(x=>x.name===b.book);
+    return `<div class="hitem ${it?"tapable":""}" ${it?`onclick="go({book:${bi},item:${it.idx}})"`:""}>
+      <span class="hl">${esc(i.ledger)}${extra?`<span class="under">${esc(extra)}</span>`:""}</span><b>${esc(bal)}</b>${it?`<span class="lchev">${I.chev}</span>`:""}</div>`;
+  };
+  const checks=(b.checks||[]).map((c,k)=>`<div class="hcheck">
+      <div class="hch">${hsIcon(c.status)}<div class="hct"><div class="hcl">${k+1}. ${esc(c.label)}</div><div class="hcd">${esc(c.detail)}</div></div></div>
+      ${(c.items||[]).length?`<div class="hitems">${c.items.map(i=>ITEMLINE(c,i)).join("")}</div>`:""}</div>`).join("");
+  const hist=(b.signoffs||[]).map(x=>`<div class="rm"><b>${esc(x.step==="approved"?"Approved":x.step==="checked"?"Marked checked":"Reopened")}</b> · ${esc(person(x.by))}<span class="t">${esc(new Date(x.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}))}</span>${x.note?`<br>${esc(x.note)}`:""}</div>`).join("");
+  const last=s?s.step:"";
+  const btns = [
+    (last===""||last==="reopened")?`<button class="btn pri" onclick="signHealth('checked')">Mark month checked</button>`:"",
+    (sup&&last==="checked")?`<button class="btn pri" onclick="signHealth('approved')">Approve month</button>`:"",
+    (sup&&(last==="checked"||last==="approved"))?`<button class="btn" onclick="signHealth('reopened')">Reopen</button>`:""].join("");
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="go({health:true})" aria-label="Back">${I.back}</button>
+        <span class="ghost-w" style="cursor:default">${esc(monthName(HEALTH.month))}</span></div>
+      <div class="greet" style="margin-top:20px">Book health</div>
+      <div class="h1">${esc(b.book)}</div>
+      <div class="sub"><span class="hbig ${st.c}">${esc(b.status==="na"?(b.note||st.t):st.t)}</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="panel up">${checks||`<div class="empty" style="color:var(--muted)">${esc(b.note||"Nothing to check")}</div>`}</div>
+      ${b.status==="na"?"":`<div class="panel up" style="animation-delay:80ms">
+        <div class="ph"><h3>Sign-off</h3><span class="hint">Sayan marks the month checked · Ajay approves</span></div>
+        <div class="thread">${hist||`<div class="hint2" style="padding:4px 0">Not signed off yet.</div>`}
+          ${btns?`<div class="rmform"><textarea id="hnote" rows="1" maxlength="500" placeholder="Note (optional)"></textarea>${btns}</div>`:""}</div></div>`}
+    </div>`;
+}
+async function signHealth(step){
+  const note=(document.getElementById("hnote")||{}).value||"";
+  if(step==="approved"&&!confirm("Approve "+monthName(HEALTH.month)+" for "+view.hb+"?")) return;
+  try{ await rpc("sign_health",{book:view.hb,month:HEALTH.month,step,note}); await loadHealth(); }
+  catch(e){ toast("Not saved: "+e.message); }
 }
 
 // ---- Excel download (.xlsx made in the browser; no outside code) ----
