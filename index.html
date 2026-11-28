@@ -219,6 +219,41 @@
   .acct .row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .acct .bk{font-size:12px;color:var(--muted)}
   .acct .last{font-size:13px;color:var(--muted);margin-top:4px}
+  /* WhatsApp tab + Accountant box */
+  .wa-box{border:2px solid color-mix(in srgb,var(--brand) 45%,transparent)}
+  .wa-box .ph h3{display:flex;align-items:center;gap:8px}
+  .wa-note{font-size:12px;color:var(--muted);padding:10px 18px;border-top:1px solid var(--line)}
+  .wa-sel,.wa-chips input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px}
+  .wa-row{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line)}
+  .wa-row .row1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .wa-row .bk{font-size:12px;color:var(--muted)}
+  .wa-row .last{font-size:13px;color:var(--muted);margin-top:3px}
+  .wa-row .amt{margin-left:auto;font-weight:600;white-space:nowrap}
+  .wa-done{color:var(--muted);font-size:13px}
+  .wa-act{min-width:96px;display:flex;justify-content:flex-end}
+  .wa-pill{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .wa-no{min-width:110px;font-variant-numeric:tabular-nums}
+  .wa-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 18px 10px}
+  .wa-tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .wa-tbl th{text-align:left;color:var(--muted);font-weight:500;padding:8px 18px;border-top:1px solid var(--line)}
+  .wa-tbl td{padding:10px 18px;border-top:1px solid var(--line)}
+  .wa-chat{display:flex;gap:12px;padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+  .wa-chat.out{background:color-mix(in srgb,var(--brand) 4%,transparent)}
+  .wa-msg{white-space:pre-wrap;color:var(--ink);margin-top:2px}
+  .wa-row .last,.wa-msg{overflow-wrap:anywhere}
+  .wa-tbl{table-layout:fixed}
+  .wa-tbl td,.wa-tbl th{overflow-wrap:anywhere}
+  @media (max-width:640px){
+    .wa-row{flex-wrap:wrap;padding:12px 14px} .wa-row>div{min-width:0}
+    .wa-row .amt{margin-left:0}
+    .wa-act{min-width:0;width:100%;justify-content:flex-start}
+    .wa-no{min-width:0;width:100%}
+    .wa-tbl th,.wa-tbl td{padding:8px 10px}
+    .wa-chat{flex-direction:column;gap:2px;padding:10px 14px}
+    .wa-chips{padding:0 14px 10px}
+    .wa-chips input{max-width:none!important;margin-left:0!important;flex:1 1 100%}
+    .panel .ph{flex-wrap:wrap;gap:6px}
+  }
   .fxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .fix{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:13.5px;border:1px solid var(--line)}
   .fix.ok{background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 35%,transparent)}
@@ -489,11 +524,11 @@ async function loadData(quiet){
     out.push({name:b.book, t:tiles(rows), items, rows, last:b.last_checked||""});
   }
   // keep whatever is open across a quiet refresh (match by name, not position)
-  const was = quiet && view ? {health:view.health, hb:view.hb, activity:view.activity, acct:view.acct, tab:view.tab, from:view.from, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
+  const was = quiet && view ? {health:view.health, hb:view.hb, activity:view.activity, acct:view.acct, wa:view.wa, tab:view.tab, from:view.from, book:view.book!=null&&DATA?DATA.books[view.book].name:null, item:view.item!=null?ITEMS[view.item].key:null} : null;
   let power=""; try{ const ma=await rpc("ask_my_access"); power=(ma[0]||{}).power||""; }catch(e){}
   ITEMS=all; DATA={books:out, me, power};
   if(was){ const bi=was.book?out.findIndex(b=>b.name===was.book):-1, ii=was.item?all.findIndex(x=>x.key===was.item):-1;
-    view = was.health ? {health:true, hb:was.hb} : was.activity ? {activity:true} : was.acct ? {acct:true} : ii>=0 ? {book:bi, item:ii, from:was.from} : bi>=0 ? {book:bi, tab:was.tab} : null; }
+    view = was.health ? {health:true, hb:was.hb} : was.activity ? {activity:true} : was.acct ? {acct:true} : was.wa ? {wa:true} : ii>=0 ? {book:bi, item:ii, from:was.from} : bi>=0 ? {book:bi, tab:was.tab} : null; }
   else if(!quiet) view=null;
   if(quiet) STMT={};
   await loadShared(true);
@@ -502,6 +537,7 @@ async function loadData(quiet){
   if(!quiet) animateOnce();
   render(); startTimers();
   if(view && view.item!=null) loadStatements(ITEMS[view.item]);
+  if(!quiet) loadWA(true).catch(()=>{});   // quietly: decides whether the WhatsApp tab shows
 }
 
 // ---- shared status + remarks: saved in Supabase, the same for everyone ----
@@ -525,7 +561,7 @@ async function loadShared(noRender){
 }
 function startTimers(){
   clearInterval(pollTimer); clearInterval(booksTimer);
-  pollTimer=setInterval(()=>{ if(token && !document.hidden) loadShared().catch(()=>{}); }, POLL_MS);
+  pollTimer=setInterval(()=>{ if(token && !document.hidden){ loadShared().catch(()=>{}); if(view&&(view.wa||view.acct)) loadWA(true).catch(()=>{}); } }, POLL_MS);
   booksTimer=setInterval(()=>{ if(token && !document.hidden && !typing()) loadData(true).catch(()=>{}); }, BOOKS_MS);
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && token && DATA) loadShared().catch(()=>{}); });
@@ -649,20 +685,22 @@ const syncLine = () => `<span class="live"><span class="dot"></span>Live · upda
 // view = null | {book:i} | {book:i, item:idx} | {acct:true}
 const typing = () => { const a=document.activeElement; return a && (a.tagName==="TEXTAREA" || a.classList.contains("tbq")); };
 function tabBar(){
-  const v=view||{}, cur = v.health?"health": v.activity?"activity": v.acct?"acct": "home";
+  const v=view||{}, cur = v.health?"health": v.activity?"activity": v.acct?"acct": v.wa?"wa": "home";
   const t=(k,icon,label,fn)=>`<button class="tab ${cur===k?"on":""}" onclick="${fn}">${icon}<span>${label}</span></button>`;
-  return `<nav class="tabbar">${t("home",I.books,"Books","go(null)")}${t("health",I.check,"Health","openHealth()")}${t("acct",I.clock,"Accountant","go({acct:true})")}${DATA&&DATA.power==="super_admin"?t("activity",I.shield,"Activity","openActivity()"):""}</nav>`;
+  // the WhatsApp tab shows only to people the database lets into it
+  return `<nav class="tabbar">${t("home",I.books,"Books","go(null)")}${t("health",I.check,"Health","openHealth()")}${t("acct",I.clock,"Accountant","go({acct:true})")}${WA.d||v.wa?t("wa",I.wa,"WhatsApp","openWA()"):""}${DATA&&DATA.power==="super_admin"?t("activity",I.shield,"Activity","openActivity()"):""}</nav>`;
 }
 function render(){
   if(!DATA) return;
   if(typing()) return;               // never wipe a remark being typed; the next refresh catches up
   const y=scrollY;
-  el().innerHTML = tabBar() + (view==null ? overview() : view.health ? healthView() : view.activity ? activityView() : view.acct ? acctView() : view.item!=null ? itemView(view.item) : bookView(view.book));
+  el().innerHTML = tabBar() + (view==null ? overview() : view.health ? healthView() : view.activity ? activityView() : view.acct ? acctView() : view.wa ? whatsappView() : view.item!=null ? itemView(view.item) : bookView(view.book));
   scrollTo(0,y);
 }
 let animT=null;
 function animateOnce(){ const a=el(); a.classList.add('anim'); clearTimeout(animT); animT=setTimeout(()=>a.classList.remove('anim'),1100); }
-function go(v){ view=v; showReviewed=false; animateOnce(); render(); scrollTo(0,0); if(v && v.item!=null) loadStatements(ITEMS[v.item]); }
+function go(v){ view=v; showReviewed=false; animateOnce(); render(); scrollTo(0,0); if(v && v.item!=null) loadStatements(ITEMS[v.item]);
+  if(v && (v.wa||v.acct)) loadWA(!!(v.acct||WA.d)); }
 function open_(i){ go(i==null?null:{book:i}); }
 const kpi=(icon,lab,val,c,cb,d,sm)=>`<div class="kpi up" style="--c:${c};--cb:${cb};animation-delay:${d}ms">
   <div class="ic">${icon}</div><div class="lab">${lab}</div><div class="val${sm?" sm":""}">${val}</div></div>`;
@@ -973,11 +1011,158 @@ function acctView(){
         ${kpi(I.clock,"Raised — to fix in Tally",raised,"var(--blue)","var(--blue-bg)",0)}
         ${kpi(I.check,"Done in Tally — waiting for sync",done,"var(--teal)","var(--teal-bg)",60)}
       </div>
+      ${waAcctBox()}
       <div class="panel up" style="animation-delay:80ms">
         <div class="ph"><h3>Raised</h3><span class="hint">Tap to see the entry, the fix and remarks</span></div>
         ${rows||`<div class="empty">${I.party} Nothing raised yet.</div>`}
       </div>
     </div>`;
+}
+
+// ---- WhatsApp bot, view only: the WhatsApp tab + the "From WhatsApp · to do in Tally" box in the Accountant tab ----
+I.wa='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.8z"/><path d="M9 10c.5 2 2 3.5 4 4l1.2-1.2 2 1-.4 1.6c-3.5.4-7.6-3.6-7.2-7.2L10.2 7.8l1 2z"/></svg>';
+let WA = {d:null, err:"", loading:false, status:"all", book:"all", chats:null, chatQ:"", chatDays:7, chatErr:"", copy:[]};
+async function loadWA(quiet){
+  if(!quiet){ WA.loading=true; if(view&&view.wa) render(); }
+  try{ WA.d = await rpc("ask_wa",{question:"overview",params:{}}); WA.err=""; }
+  catch(e){ WA.err=e.message; }
+  WA.loading=false;
+  if(view&&view.wa&&WA.d&&WA.d.can_see_chats&&WA.chats==null) loadChats();
+  if(!busy&&view&&(view.wa||view.acct)&&!typing()) render();
+}
+async function loadChats(){
+  try{ WA.chats=await rpc("ask_wa",{question:"chats",params:{days:WA.chatDays,search:WA.chatQ}}); WA.chatErr=""; }
+  catch(e){ WA.chatErr=e.message; WA.chats=[]; }
+  render();
+}
+function openWA(){ go({wa:true}); }
+function setWA(k,v){ WA[k]=v; if(k==="chatDays"||k==="chatQ") loadChats(); else render(); }
+// a 2-minute private link, made only if the database says this person may open the file
+async function openFile(bucket, path){
+  const w=window.open("about:blank","_blank");
+  try{ let r=await fetch(BASE+"/functions/v1/whatsapp?file=1",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({bucket,path})});
+    if(r.status===401 && await renew()) r=await fetch(BASE+"/functions/v1/whatsapp?file=1",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({bucket,path})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.url) throw new Error(j.error||"Could not open the file.");
+    if(w) w.location=j.url; else location.href=j.url;
+  }catch(e){ if(w) w.close(); toast(e.message); }
+}
+function copyWA(i){ const t=WA.copy[i]; if(!t) return; navigator.clipboard.writeText(t).then(()=>toast("Copied — paste into Tally"),()=>toast("Could not copy")); }
+const waAge = d => { if(!d) return ""; const m=Math.round((Date.now()-new Date(d))/60000); return m<60?m+" min":m<1440?Math.floor(m/60)+" h "+(m%60)+" m":Math.floor(m/1440)+" days"; };
+const waLate = d => d && (Date.now()-new Date(d)) > 3600000;
+const waBook = b => /^AIKIGAI/i.test(b||"")?"Aikigai":/^DEGREE2DESTINY/i.test(b||"")?"D2D":titleCase(String(b||"").toLowerCase());
+const waPill = (txt, c, cb) => `<span class="wa-pill" style="color:${c};background:${cb}">${esc(txt)}</span>`;
+const WA_KIND = {
+  create_customer:{t:"Create customer", c:"var(--blue)", cb:"var(--blue-bg)"},
+  create_ledger:{t:"Create sales ledger", c:"var(--violet)", cb:"var(--violet-bg)"},
+  enter_bill:{t:"Enter bill", c:"var(--brand)", cb:"color-mix(in srgb,var(--brand) 12%,transparent)"},
+  cancel_in_tally:{t:"Cancel voucher in Tally", c:"var(--red)", cb:"var(--red-bg)"},
+  credit_note:{t:"Make credit note", c:"var(--amber)", cb:"var(--amber-bg)"}
+};
+function waTodoRows(list){
+  WA.copy=[];
+  return list.map(x=>{ const k=WA_KIND[x.kind]||{t:x.kind,c:"var(--muted)",cb:"var(--line)"}, d=x.details||{};
+    if(x.done) return `<div class="wa-row wa-done"><span style="color:var(--green)">${I.check}</span><span><b>${esc(k.t)}</b> ${esc(x.title)} · ${esc(waBook(x.book))} — found in Tally ${esc(ago(x.done_at))}</span></div>`;
+    let info="", btn="";
+    if(x.kind==="create_customer"){
+      info=[d.address,d.state,d.gstin?"GSTIN "+d.gstin:"",d.group].filter(Boolean).join(" · ");
+      WA.copy.push([x.title,d.address,d.state,d.gstin?"GSTIN "+d.gstin:"",d.email,d.phone].filter(Boolean).join("\n"));
+      btn=`<button class="btn" onclick="copyWA(${WA.copy.length-1})">${I.copy} Copy details</button>`;
+    } else if(x.kind==="create_ledger"){
+      info=`Under Sales Accounts · asked by ${person(d.asked_by)}`;
+      WA.copy.push(x.title); btn=`<button class="btn" onclick="copyWA(${WA.copy.length-1})">${I.copy} Copy name</button>`;
+    } else if(x.kind==="enter_bill"||x.kind==="credit_note"){
+      const lines=(d.lines||[]).map(l=>`${l.ledger} ${fmt(l.amount)}`);
+      if(num(d.cgst)) lines.push("CGST "+fmt(d.cgst)); if(num(d.sgst)) lines.push("SGST "+fmt(d.sgst)); if(num(d.igst)) lines.push("IGST "+fmt(d.igst));
+      info=x.kind==="enter_bill" ? `${esc(d.party)} · ${lines.join(" + ")} · ${dmy(d.date)}${d.approved_by?" · approved by "+person(d.approved_by):""}`
+                                 : `Against ${esc(x.title)} · ${esc(d.party)} · GST return for that month already filed`;
+      if(x.pdf_path) btn=`<button class="btn" onclick="openFile('bills','${esc(x.pdf_path)}')">Open PDF</button>`;
+    } else if(x.kind==="cancel_in_tally"){ info=`${esc(d.party)}${d.reason?" · "+esc(d.reason):""}`; }
+    const total=d.total!=null?`<span class="amt">${fmt(d.total)}</span>`:"";
+    return `<div class="wa-row">
+      <div style="flex:1;min-width:0"><div class="row1">${waPill(k.t,k.c,k.cb)}<b>${esc(x.title)}</b><span class="bk">${esc(waBook(x.book))}</span>${total}</div>
+        <div class="last">${x.kind==="create_customer"||x.kind==="create_ledger"?esc(info):info}</div>
+        <div class="last">${waLate(x.since)?`<span style="color:var(--red)">waiting ${esc(waAge(x.since))}</span>`:"since "+esc(ago(x.since))}</div></div>
+      <div class="wa-act">${btn}</div></div>`; }).join("");
+}
+// the box in the Accountant tab
+function waAcctBox(){
+  if(WA.err||(!WA.d&&!WA.loading)) return "";
+  if(!WA.d) return `<div class="panel up wa-box"><div class="ph"><h3>${I.wa} From WhatsApp · to do in Tally</h3><span class="hint">Loading…</span></div></div>`;
+  const list=WA.d.todo||[], open=list.filter(x=>!x.done).length;
+  return `<div class="panel up wa-box" style="animation-delay:40ms">
+    <div class="ph"><h3>${I.wa} From WhatsApp · to do in Tally</h3>${open?waPill(open+" open","var(--red)","var(--red-bg)"):waPill("All done","var(--green)","var(--green-bg)")}</div>
+    ${list.length?waTodoRows(list):`<div class="empty">${I.party} Nothing from WhatsApp to do in Tally.</div>`}
+    <div class="wa-note">Each job ticks itself off when the hourly sync finds it in Tally.</div></div>`;
+}
+const WA_ST = {draft:["Draft","var(--muted)","var(--line)"], pending:["Waiting","var(--amber)","var(--amber-bg)"], approved:["Approved","var(--green)","var(--green-bg)"],
+  rejected:["Rejected","var(--red)","var(--red-bg)"], cancelled:["Cancelled","var(--muted)","var(--line)"]};
+function whatsappView(){
+  const top=`<div class="hero"><div class="in"><div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button></div>
+    <div class="greet" style="margin-top:20px">WhatsApp bot</div><div class="h1">Bills, approvals and GST</div>
+    <div class="sub">${syncLine()}<span>View only — approvals happen on WhatsApp</span></div></div></div>`;
+  if(WA.loading&&!WA.d) return top+`<div class="wrap"><div class="panel"><div class="empty"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading…</div></div></div>`;
+  if(WA.err) return top+`<div class="wrap"><div class="panel"><div class="empty" style="color:var(--red)">${esc(WA.err)}</div></div></div>`;
+  const D=WA.d||{}, T=D.tiles||{}, today=D.today||"";
+  // GST tile: the oldest due month with nothing recorded
+  const gst=(D.gst||[]), late=gst.filter(g=>(!g.gstr1&&g.gstr1_due<today)||(!g.gstr3b&&g.gstr3b_due<today)).sort((a,b)=>a.month<b.month?-1:1);
+  const mon = m => new Date(m).toLocaleDateString("en-GB",{month:"short",year:"numeric"});
+  const kp=`<div class="kpis">
+    ${kpi(I.books,"Bills this month — "+fmt(T.value_month),T.bills_month||0,"var(--brand)","color-mix(in srgb,var(--brand) 12%,transparent)",0)}
+    ${kpi(I.clock,"Waiting for approval"+(T.oldest_wait?" — oldest "+waAge(T.oldest_wait):""),T.waiting||0,"var(--amber)","var(--amber-bg)",60)}
+    ${kpi(I.check,"To do in Tally",T.todo_open||0,"var(--red)","var(--red-bg)",120)}
+    ${kpi(I.shield,late.length?"GST: "+mon(late[0].month)+" not recorded":"GST: up to date",late.length,late.length?"var(--red)":"var(--green)",late.length?"var(--red-bg)":"var(--green-bg)",180)}
+  </div>`;
+  const todo=`<div class="panel up" style="animation-delay:60ms"><div class="ph"><h3>To do in Tally</h3><span class="hint">Also shown in the Accountant tab</span></div>
+    ${(D.todo||[]).length?waTodoRows(D.todo):`<div class="empty">${I.party} Nothing to do in Tally.</div>`}</div>`;
+  const wk={bill:"Bill",income_ledger:"New ledger",cancel_bill:"Cancel"};
+  const waiting=`<div class="panel up" style="animation-delay:80ms"><div class="ph"><h3>Waiting for the accountant</h3></div>
+    ${(D.waiting||[]).length?(D.waiting).map(w=>`<div class="wa-row"><div style="flex:1"><div class="row1">${waPill((wk[w.kind]||w.kind)+" #"+w.id,"var(--blue)","var(--blue-bg)")}<b>${esc(w.title||"")}</b><span class="bk">${esc(waBook(w.book))}</span>${w.total!=null?`<span class="amt">${fmt(w.total)}</span>`:""}</div>
+      <div class="last">Asked by ${esc(person(w.asked_by))}${w.reminders?` · reminded ${w.reminders} times`:""}</div></div>
+      ${waPill(waAge(w.since), waLate(w.since)?"var(--red)":"var(--amber)", waLate(w.since)?"var(--red-bg)":"var(--amber-bg)")}</div>`).join("")
+      :`<div class="empty">${I.party} Nothing waiting.</div>`}</div>`;
+  const books=[...new Set((D.bills||[]).map(b=>b.book))];
+  const bl=(D.bills||[]).filter(b=>(WA.status==="all"||b.status===WA.status)&&(WA.book==="all"||b.book===WA.book));
+  const chip=(v,l)=>`<button class="chip ${WA.status===v?"on":""}" onclick="setWA('status','${v}')">${l}</button>`;
+  const bills=`<div class="panel up" style="animation-delay:100ms"><div class="ph"><h3>Bills from WhatsApp</h3>
+      <select class="wa-sel" onchange="setWA('book',this.value)" style="margin-left:auto"><option value="all">All companies</option>${books.map(b=>`<option value="${esc(b)}" ${WA.book===b?"selected":""}>${esc(waBook(b))}</option>`).join("")}</select></div>
+    <div class="wa-chips">${chip("all","All")}${chip("pending","Waiting")}${chip("approved","Approved")}${chip("cancelled","Cancelled")}${chip("rejected","Rejected")}${chip("draft","Drafts")}</div>
+    ${bl.length?bl.map(b=>{ const test=/^TEST/.test(b.bill_number||""), s=test?["Void","var(--muted)","var(--line)"]:(WA_ST[b.status]||[b.status,"var(--muted)","var(--line)"]);
+      return `<div class="wa-row"><b class="wa-no">${esc(b.bill_number||("Draft #"+b.id))}</b>
+        <div style="flex:1;min-width:0"><div>${esc(b.party)}${b.party_new?" "+waPill("new customer","var(--blue)","var(--blue-bg)"):""}${b.credit_note_asked?" "+waPill("credit note","var(--amber)","var(--amber-bg)"):""}</div>
+          <div class="last">${esc(waBook(b.book))} · ${dmy(b.bill_date)} · ${esc(person(b.raised_name))}${b.decided_name?" → "+esc(person(b.decided_name)):""}</div></div>
+        ${waPill(s[0],s[1],s[2])}<span class="amt" style="${test||b.status==="cancelled"?"color:var(--muted);text-decoration:line-through":""}">${fmt(b.total)}</span>
+        ${b.pdf_path&&(b.status==="approved"||b.status==="cancelled")?`<button class="btn" onclick="openFile('bills','${esc(b.status==="cancelled"?b.pdf_path.replace(/\.pdf$/,"-CANCELLED.pdf"):b.pdf_path)}')">PDF</button>`:`<span class="wa-act"></span>`}</div>`; }).join("")
+      :`<div class="empty">${I.party} No bills here.</div>`}</div>`;
+  const cell=(f,due)=> f ? `${waPill("Filed"+(f.filed_on?" "+dmy(f.filed_on):""),"var(--green)","var(--green-bg)")}${f.arn?` <span class="bk">ARN ${esc(f.arn)}</span>`:""}${f.doc_path?` <button class="link" onclick="openFile('inbox','${esc(f.doc_path)}')">acknowledgement</button>`:""}`
+    : due<today ? waPill("Not recorded","var(--red)","var(--red-bg)") : `<span class="bk">due ${dmy(due)}</span>`;
+  const gstP=gst.length?`<div class="panel up" style="animation-delay:120ms"><div class="ph"><h3>GST filing · ${esc(waBook(gst[0].book))}</h3><span class="hint">From the accountant's acknowledgements</span></div>
+    <table class="wa-tbl"><tr><th>Month</th><th>GSTR-1 (due 11th)</th><th>GSTR-3B (due 20th)</th></tr>
+    ${gst.map(g=>`<tr><td>${esc(mon(g.month))}</td><td>${cell(g.gstr1,g.gstr1_due)}</td><td>${cell(g.gstr3b,g.gstr3b_due)}</td></tr>`).join("")}</table></div>`:"";
+  let chats="";
+  if(D.can_see_chats){
+    const rows=WA.chats==null?`<div class="empty">Loading…</div>`:WA.chatErr?`<div class="empty" style="color:var(--red)">${esc(WA.chatErr)}</div>`
+      :!WA.chats.length?`<div class="empty">${I.party} No messages in this period.</div>`
+      :WA.chats.map(m=>`<div class="wa-chat ${m.direction}"><div class="atime">${esc(new Date(m.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}))}</div>
+        <div><b>${m.direction==="in"?esc(person(m.name)):"Bot → "+esc(person(m.name))}</b>${m.kind!=="text"?" "+waPill(m.kind.replace("_"," "),"var(--muted)","var(--line)"):""}<div class="wa-msg">${esc(m.body)}</div></div></div>`).join("");
+    const dchip=(v,l)=>`<button class="chip ${WA.chatDays===v?"on":""}" onclick="setWA('chatDays',${v})">${l}</button>`;
+    chats=`<div class="panel up" style="animation-delay:140ms"><div class="ph"><h3>Chat history</h3>${waPill("Sagar and Ajay only","var(--violet)","var(--violet-bg)")}</div>
+      <div class="wa-chips">${dchip(1,"Today")}${dchip(7,"7 days")}${dchip(30,"30 days")}
+        <input placeholder="Search messages" value="${esc(WA.chatQ)}" onkeydown="if(event.key==='Enter')setWA('chatQ',this.value)" style="margin-left:auto;max-width:220px"></div>
+      ${rows}</div>`;
+  }
+  // AI cost this month, per person (super-admins only; the database sends nothing to others)
+  let ai="";
+  if(Array.isArray(D.ai_usage)){
+    const tot=D.ai_usage.reduce((s,x)=>s+num(x.cost_usd),0), usd=v=>"$"+num(v).toFixed(num(v)<1?4:2);
+    ai=`<div class="panel up" style="animation-delay:130ms"><div class="ph"><h3>AI use this month</h3>${waPill(usd(tot)+" in total","var(--violet)","var(--violet-bg)")}</div>
+      ${D.ai_usage.length?D.ai_usage.map(x=>`<div class="wa-row"><div style="flex:1"><b>${esc(person(x.name))}</b>
+        <div class="last">${x.ai_replies} AI replies${num(x.offtopic)?` · <span style="color:${num(x.offtopic)>=3?"var(--red)":"var(--amber)"}">${x.offtopic} off-topic</span>`:""}</div></div>
+        <span class="amt">${usd(x.cost_usd)}</span></div>`).join("")
+      :`<div class="empty">${I.party} No AI use recorded this month yet.</div>`}
+      <div class="wa-note">Limits: 100 messages a person a day; after 3 off-topic questions in a day the bot stops replying to them.</div></div>`;
+  }
+  return top+`<div class="wrap">${kp}${todo}${waiting}${bills}${gstP}${ai}${chats}</div>`;
 }
 
 // ---- Who did what (super-admins): what people looked at + every change in Supabase ----
