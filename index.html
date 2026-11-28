@@ -204,7 +204,10 @@
   .ent .part{flex:1;min-width:160px;font-size:14px}
   .ent .am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
   .ent .am.dr{color:var(--red)} .ent .am.cr{color:var(--green)}
-  .ent .nar{font-size:12.5px;color:var(--muted);margin-top:4px;font-style:italic}
+  .ent .nar{font-size:14px;color:var(--ink);margin-top:8px;padding:8px 12px;background:var(--bg);border-radius:10px;
+    border-left:3px solid var(--brand);white-space:pre-wrap;word-break:break-word;line-height:1.45}
+  .ent .nar b{font-weight:650;color:var(--muted);font-size:12.5px;display:block;margin-bottom:2px}
+  .ent .nar.none{color:var(--faint);font-size:13px}
   .rbtn svg,.rmc svg,.ghost-w svg{display:inline-block;vertical-align:-2px}
   .ent .rbtn{font:inherit;font-size:12.5px;color:var(--brand);background:none;border:0;cursor:pointer;padding:4px 0;margin-top:2px}
   .ent .thread{padding:0 0 4px}
@@ -608,7 +611,9 @@ function itemView(idx){
           <span class="d">${dmy(e.date)}</span><span class="vt">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
           <span class="part">${esc(e.other_side||"")}${it.ledgers.length>1?`<span class="under">${esc(e._ledger)}</span>`:""}</span>
           <span class="am ${a<0?'dr':'cr'}">${esc(fmt(a))} ${a<0?"Dr":"Cr"}</span></div>
-        ${e.narration?`<div class="nar">${esc(e.narration)}</div>`:""}
+        ${e.narration ? `<div class="nar"><b>Narration</b>${esc(e.narration)}</div>`
+          : e.other_side==="not open to you" ? `<div class="nar none"><b>Narration</b>Hidden — this voucher uses a ledger you don't have access to</div>`
+          : `<div class="nar none"><b>Narration</b>No narration in Tally</div>`}
         <button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):"Add remark"} ${ok?"▲":"▼"}</button>
         ${ok?thread(it,key,ei):""}</div>`;}).join("")
     : loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading entries from Tally…</div>`
