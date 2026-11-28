@@ -219,6 +219,20 @@
   .acct .row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .acct .bk{font-size:12px;color:var(--muted)}
   .acct .last{font-size:13px;color:var(--muted);margin-top:4px}
+  .fxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .fix{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:13.5px;border:1px solid var(--line)}
+  .fix.ok{background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 35%,transparent)}
+  .fix.ask{background:var(--amber-bg);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+  .fix .fh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:650;font-size:13px}
+  .fix .fh svg{display:inline-block}
+  .fix.ok .fh{color:var(--green)} .fix.ask .fh{color:var(--amber)}
+  .fix .fb{margin-top:6px;color:var(--ink);line-height:1.45}
+  .fix .fq{margin-top:6px;font-weight:650;color:var(--ink)}
+  .fix .ferr{margin-top:4px;color:var(--red);font-size:12.5px}
+  .chg{margin-top:8px;font-size:13.5px;font-weight:600}
+  .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
+  .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .hint2{font-size:12.5px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -368,12 +382,13 @@ async function loadData(quiet){
 }
 
 // ---- shared status + remarks: saved in Supabase, the same for everyone ----
-let REMARKS = {}, STMT = {}, OPEN = {}, DRAFTS = {};
+let REMARKS = {}, STMT = {}, OPEN = {}, DRAFTS = {}, FIXES = {};
 async function loadShared(noRender){
-  const [rows, rms] = await Promise.all([rpc("ask_corrections"), rpc("ask_remarks")]);
+  const [rows, rms, fx] = await Promise.all([rpc("ask_corrections"), rpc("ask_remarks"), rpc("ask_fixes").catch(()=>[])]);
   const m={}; for(const r of rows) m[r.book+"||"+r.item]={status:r.status,by:r.by,at:r.at,note:r.note};
   const g={}; for(const r of rms){ const k=r.book+"||"+r.item; (g[k]=g[k]||[]).push(r); }
-  SHARED=m; REMARKS=g; lastSync=new Date();
+  const f={}; for(const r of fx) f[r.book+"||"+r.item+"#"+(r.entry||"")]=r;
+  SHARED=m; REMARKS=g; FIXES=f; lastSync=new Date();
   if(!noRender && !busy) render();
 }
 function startTimers(){
@@ -387,15 +402,24 @@ const stOf = it => (SHARED[it.key]||{}).status||"new";
 const active = b => b.items.filter(i=>["new","raised","done"].includes(stOf(i)));
 const rmsOf = (it,entry) => (REMARKS[it.key]||[]).filter(r=>(r.entry||"")===(entry||""));
 const rmCount = it => (REMARKS[it.key]||[]).length;
-async function setStatus(idx,st){
+async function setStatus(idx,st,entry){
   const it=ITEMS[idx]; if(!it) return;
-  const before=SHARED[it.key];
-  if(st==="new") delete SHARED[it.key]; else SHARED[it.key]={status:st,by:DATA.me.split("@")[0],at:new Date().toISOString()};
+  const sk=entry?it.key+"#"+entry:it.key, iid=entry?it.id+"#"+entry:it.id;
+  const before=SHARED[sk];
+  if(st==="new") delete SHARED[sk]; else SHARED[sk]={status:st,by:DATA.me.split("@")[0],at:new Date().toISOString()};
   busy=true; render();
-  try{ await rpc("set_correction",{book:it.book,item:it.id,status:st}); }
-  catch(e){ if(before) SHARED[it.key]=before; else delete SHARED[it.key]; toast("Not saved: "+e.message); }
+  try{ await rpc("set_correction",{book:it.book,item:iid,status:st}); }
+  catch(e){ if(before) SHARED[sk]=before; else delete SHARED[sk]; toast("Not saved: "+e.message); }
   busy=false; render();
 }
+// one entry inside an item (each suspense entry has its own fix and its own status)
+const stE = (it,entry) => (SHARED[it.key+"#"+entry]||{}).status||"new";
+function setStatusE(idx,ei,st){ const it=ITEMS[idx]; setStatus(idx,st,entryKey(stmtRows(it)[ei])); }
+const fixOf = (it,entry) => FIXES[it.key+"#"+(entry||"")];
+function fixCounts(it){ let ready=0,ask=0,sent=0;
+  for(const k in FIXES){ if(!k.startsWith(it.key+"#")) continue; const f=FIXES[k], e=k.slice(it.key.length+1);
+    const s=e?stE(it,e):stOf(it); if(s==="raised"||s==="done"){sent++;continue;} if(f.sure&&f.verdict!=="fail")ready++; else if(!f.sure)ask++; }
+  return {ready,ask,sent}; }
 async function addRemark(idx, ei){
   const it=ITEMS[idx]; if(!it) return;
   const id="rm-"+idx+"-"+ei, box=document.getElementById(id); const body=(box&&box.value||"").trim();
@@ -584,13 +608,17 @@ function actions(i){
   return `${statusPill(s)}<button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
 }
 function row(i){
-  const s=stOf(i), sh=SHARED[i.key], n=rmCount(i);
+  const s=stOf(i), sh=SHARED[i.key], n=rmCount(i), fc=fixCounts(i);
   const amt=i.amount!=null?`<span class="amt">${esc(drcr(i.amount))}</span>`:i.kind==="duplicate"?`<span class="pill p-blue">duplicate</span>`:"";
   const under=i.kind!=="duplicate"&&i.group?`<span class="under">Under: ${esc(i.group)}</span>`:"";
   const who = sh ? `<span class="who">${s==="raised"?"Raised":s==="done"?"Done in Tally":"It's fine"} · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>` : "";
   const rc = n?`<span class="rmc">${I.msg}${n}</span>`:"";
+  const fx = (fc.ready||fc.ask||fc.sent) ? `<span class="fxs">${fc.ready?`<span class="pill p-green">${fc.ready} fix${fc.ready>1?"es":""} ready</span>`:""}${fc.ask?`<span class="pill p-amber">${fc.ask} need${fc.ask>1?"":"s"} your answer</span>`:""}${fc.sent?`<span class="pill p-blue">${fc.sent} sent to Sayan</span>`:""}</span>` : "";
+  // an item whose fixes are per entry is raised entry by entry, inside the item
+  const perEntry = Object.keys(FIXES).some(k=>k.startsWith(i.key+"#")&&k.length>i.key.length+1);
+  const acts = perEntry ? `<button class="btn" onclick="event.stopPropagation();go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">Open</button>` : actions(i);
   return `<div class="item tap ${s==='fine'?'done':''}" onclick="go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">
-    <span class="name"><span class="lbl">${esc(i.label)}</span>${rc}${under}${who}</span>${amt}<div class="acts">${actions(i)}</div></div>`;
+    <span class="name"><span class="lbl">${esc(i.label)}</span>${rc}${under}${who}${fx}</span>${amt}<div class="acts">${acts}</div></div>`;
 }
 function thread(it, entry, ei){
   const list=rmsOf(it,entry), id="rm-"+it.idx+"-"+ei;
@@ -600,13 +628,41 @@ function thread(it, entry, ei){
       oninput="DRAFTS['${id}']=this.value">${esc(DRAFTS[id]||"")}</textarea>
       <button class="btn pri" id="b${id}" onclick="addRemark(${it.idx},${ei})">Add remark</button></div></div>`;
 }
+// what changes, in one line: "Suspense Account → Gurjot Singh"
+function changeLine(f){
+  if(!f.before_lines||!f.after_lines) return "";
+  const out=[]; f.before_lines.forEach((b,k)=>{ const a=f.after_lines[k]; if(a&&a.ledger!==b.ledger)
+    out.push(`<span class="from">${esc(b.ledger)}</span> → <span class="to">${esc(a.ledger)}</span> <span class="t">(${esc(fmt(b.debit||b.credit))} ${b.debit?"Dr":"Cr"})</span>`); });
+  return out.length?`<div class="chg">${out.join("<br>")}</div>`:"";
+}
+const verdictPill = f => f.verdict==="pass"?`<span class="pill p-green">${I.checkS} Checked: OK to post</span>`
+  : f.verdict==="warn"?`<span class="pill p-amber">Checked: OK — review</span>`
+  : f.verdict==="fail"?`<span class="pill" style="background:var(--red-bg);color:var(--red)">Blocked</span>` : "";
+function fixBox(f){
+  if(!f) return "";
+  if(f.sure) return `<div class="fix ok"><div class="fh">${I.check} Suggested fix ${verdictPill(f)}</div>
+      <div class="fb">${esc(f.suggestion)}</div>${changeLine(f)}
+      ${(f.errors||[]).map(e=>`<div class="ferr">✗ ${esc(e)}</div>`).join("")}</div>`;
+  return `<div class="fix ask"><div class="fh">${I.sus} Needs your answer</div>
+      <div class="fb">${esc(f.suggestion)}</div><div class="fq">${esc(f.question||"What is this, and which ledger should it go to?")}</div></div>`;
+}
+function entryActions(it, ei, entry, f){
+  const s=stE(it,entry), hasAnswer=rmsOf(it,entry).length>0;
+  if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="setStatusE(${it.idx},${ei},'done')">Done in Tally</button><button class="link" onclick="setStatusE(${it.idx},${ei},'new')">Undo</button>`;
+  if(s==="done"||s==="fine") return `${statusPill(s)}<button class="link" onclick="setStatusE(${it.idx},${ei},'new')">Undo</button>`;
+  if(f && f.sure && f.verdict!=="fail") return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
+  if(f && !f.sure) return hasAnswer ? `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`
+                                    : `<span class="hint2">Answer below, then raise</span>`;
+  return `<button class="btn" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
+}
 function itemView(idx){
   const it=ITEMS[idx], bi=DATA.books.findIndex(b=>b.name===it.book), K=KINDS[it.kind];
   const ents=stmtRows(it);
   const loading=it.ledgers.some(l=>!(STMT[it.book+"||"+l]||{}).rows && !(STMT[it.book+"||"+l]||{}).err);
   const errs=it.ledgers.map(l=>(STMT[it.book+"||"+l]||{}).err).filter(Boolean);
   let dr=0,cr=0; ents.forEach(e=>{const a=num(e.amount); if(a<0)dr+=-a; else cr+=a;});
-  const list = ents.length ? ents.map((e,ei)=>{ const a=num(e.amount), key=entryKey(e), n=rmsOf(it,key).length, ok=OPEN[it.key+"#"+key];
+  const list = ents.length ? ents.map((e,ei)=>{ const a=num(e.amount), key=entryKey(e), n=rmsOf(it,key).length, f=fixOf(it,key);
+      const open = OPEN[it.key+"#"+key] ?? (f && !f.sure && stE(it,key)==="new");
       return `<div class="ent ${n?'has':''}"><div class="top">
           <span class="d">${dmy(e.date)}</span><span class="vt">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
           <span class="part">${esc(e.other_side||"")}${it.ledgers.length>1?`<span class="under">${esc(e._ledger)}</span>`:""}</span>
@@ -614,18 +670,20 @@ function itemView(idx){
         ${e.narration ? `<div class="nar"><b>Narration</b>${esc(e.narration)}</div>`
           : e.other_side==="not open to you" ? `<div class="nar none"><b>Narration</b>Hidden — this voucher uses a ledger you don't have access to</div>`
           : `<div class="nar none"><b>Narration</b>No narration in Tally</div>`}
-        <button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):"Add remark"} ${ok?"▲":"▼"}</button>
-        ${ok?thread(it,key,ei):""}</div>`;}).join("")
+        ${fixBox(f)}
+        <div class="eact"><button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):(f&&!f.sure?"Answer":"Add remark")} ${open?"▲":"▼"}</button>
+          <span class="acts">${entryActions(it,ei,key,f)}</span></div>
+        ${open?thread(it,key,ei):""}</div>`;}).join("")
     : loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading entries from Tally…</div>`
     : errs.length ? `<div class="empty" style="color:var(--red)">${esc(errs[0])}</div>`
     : `<div class="empty" style="color:var(--muted)">No entries in this ledger.</div>`;
-  const s=stOf(it);
+  const itemFix=fixOf(it,""), fc=fixCounts(it);
   return `<div class="hero"><div class="in">
       <div class="topbar"><button class="back" onclick="go({book:${bi}})" aria-label="Back">${I.back}</button>
         <span class="ghost-w" style="cursor:default">${esc(K.t)}</span></div>
       <div class="greet" style="margin-top:20px">${esc(it.book)}</div>
       <div class="h1">${esc(it.label)}</div>
-      <div class="sub">${syncLine()}${it.group?`<span>Under: ${esc(it.group)}</span>`:""}</div>
+      <div class="sub">${syncLine()}${it.group?`<span>Under: ${esc(it.group)}</span>`:""}${fc.ready?`<span>${fc.ready} fixes ready</span>`:""}${fc.ask?`<span>${fc.ask} need your answer</span>`:""}</div>
     </div></div>
     <div class="wrap">
       <div class="panel up">
@@ -633,35 +691,58 @@ function itemView(idx){
           <div class="grow"><div class="k">Closing balance</div><div class="v">${it.amount!=null?esc(drcr(it.amount)):"—"}</div></div>
           <div class="acts">${actions(it)}</div>
         </div>
+        ${itemFix?`<div style="padding:0 18px 14px">${fixBox(itemFix)}</div>`:""}
         <div class="ph" style="border-top:1px solid var(--line)"><h3>Remarks</h3><span class="hint">Everyone with access sees these · Sayan acts on them in Tally</span></div>
         ${thread(it,"",-1)}
       </div>
       <div class="panel up" style="animation-delay:80ms">
-        <div class="ph"><h3>Entries</h3><span class="hint">${ents.length?ents.length+" entries from Tally":""}</span></div>
+        <div class="ph"><h3>Entries</h3><span class="hint">${ents.length?ents.length+" entries from Tally · each has its own fix":""}</span></div>
         ${list}
         ${ents.length?`<div class="sum"><span>Total</span><span><b>${esc(fmt(dr))} Dr</b> · <b>${esc(fmt(cr))} Cr</b></span></div>`:""}
       </div>
     </div>`;
 }
-function toggleEntry(idx,ei){ const it=ITEMS[idx], k=it.key+"#"+entryKey(stmtRows(it)[ei]); OPEN[k]=!OPEN[k]; render(); }
+function toggleEntry(idx,ei){ const it=ITEMS[idx], key=entryKey(stmtRows(it)[ei]), k=it.key+"#"+key, f=fixOf(it,key);
+  const cur = OPEN[k] ?? (f && !f.sure && stE(it,key)==="new"); OPEN[k]=!cur; render(); }
 
+// ---- Sayan's list: everything raised (whole items and single entries) ----
+function raisedRows(){
+  const out=[];
+  for(const k in SHARED){ const s=SHARED[k].status; if(s!=="raised"&&s!=="done") continue;
+    const hash=k.indexOf("#"), base=hash<0?k:k.slice(0,hash), entry=hash<0?"":k.slice(hash+1);
+    const it=ITEMS.find(x=>x.key===base); if(!it) continue;
+    const p=entry.split("|"), f=fixOf(it,entry), r=rmsOf(it,entry), last=r[r.length-1];
+    out.push({it, entry, s, sh:SHARED[k], f, last, date:p[0]||"", vt:p[1]||"", vno:p[2]||""});
+  }
+  return out.sort((a,b)=>(a.s===b.s?0:a.s==="raised"?-1:1) || (+new Date(b.sh.at)-+new Date(a.sh.at)));
+}
+// amount of one raised row: the entry's own line, never the ledger total
+function rowAmt(x){
+  if(!x.entry) return x.it.amount!=null?drcr(x.it.amount):"";
+  const f=x.f||{}, led=x.it.ledgers[0];
+  const b=(f.before_lines||[]).find((l,k)=>f.after_lines&&f.after_lines[k]&&f.after_lines[k].ledger!==l.ledger) || (f.before_lines||[]).find(l=>l.ledger===led);
+  if(b) return fmt(b.debit||b.credit)+(b.debit?" Dr":" Cr");
+  const e=stmtRows(x.it).find(r=>entryKey(r)===x.entry);
+  return e?fmt(e.amount)+(num(e.amount)<0?" Dr":" Cr"):"";
+}
 function acctView(){
-  const list=ITEMS.filter(i=>["raised","done"].includes(stOf(i)) || rmCount(i)>0)
-    .map(i=>{ const r=REMARKS[i.key]||[], last=r[r.length-1], sh=SHARED[i.key];
-      return {i, last, when: new Date(Math.max(last?+new Date(last.at):0, sh?+new Date(sh.at):0))}; })
-    .sort((a,b)=>{ const o={raised:0,new:1,done:2,fine:3}; return (o[stOf(a.i)]-o[stOf(b.i)]) || (b.when-a.when); });
-  const rows=list.map(({i,last})=>{ const bi=DATA.books.findIndex(b=>b.name===i.book), s=stOf(i), n=rmCount(i);
-    return `<div class="acct" onclick="go({book:${bi},item:${i.idx}})">
-      <div class="bk">${esc(i.book)} · ${esc(KINDS[i.kind].t)}</div>
-      <div class="row1"><b style="flex:1">${esc(i.label)}</b>${i.amount!=null?`<span class="amt">${esc(drcr(i.amount))}</span>`:""}${statusPill(s)}${n?`<span class="rmc">${I.msg}${n}</span>`:""}</div>
-      ${last?`<div class="last"><b>${esc(person(last.by))}:</b> ${esc(last.body.length>140?last.body.slice(0,140)+"…":last.body)} <span class="t">· ${esc(ago(last.at))}</span></div>`:""}
+  const list=raisedRows();
+  const rows=list.map(x=>{ const bi=DATA.books.findIndex(b=>b.name===x.it.book);
+    const amt = rowAmt(x);
+    return `<div class="acct" onclick="go({book:${bi},item:${x.it.idx}})">
+      <div class="bk">${esc(x.it.book)} · ${esc(KINDS[x.it.kind].t)}</div>
+      <div class="row1"><b style="flex:1">${x.entry?`${esc(x.vt)} ${esc(x.vno)} · ${esc(dmy(x.date))}`:esc(x.it.label)}</b>${amt?`<span class="amt">${esc(amt)}</span>`:""}${statusPill(x.s)}</div>
+      ${x.f?`<div class="last">${x.f.sure?"<b>Fix:</b> ":"<b>Question:</b> "}${esc(x.f.sure?x.f.suggestion:(x.f.question||""))}</div>${changeLine(x.f)}`:""}
+      ${x.last?`<div class="last"><b>${esc(person(x.last.by))}:</b> ${esc(x.last.body.length>160?x.last.body.slice(0,160)+"…":x.last.body)} <span class="t">· ${esc(ago(x.last.at))}</span></div>`:""}
+      <div class="last">Raised by ${esc(person(x.sh.by))} · ${esc(ago(x.sh.at))}</div>
     </div>`;}).join("");
-  const raised=list.filter(x=>stOf(x.i)==="raised").length, done=list.filter(x=>stOf(x.i)==="done").length;
+  const raised=list.filter(x=>x.s==="raised").length, done=list.filter(x=>x.s==="done").length;
   return `<div class="hero"><div class="in">
-      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button></div>
+      <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
+        <button class="ghost-w" onclick="downloadExcel()">${I.copy} Download Excel</button></div>
       <div class="greet" style="margin-top:20px">For Sayan</div>
       <div class="h1">Accountant list</div>
-      <div class="sub">${syncLine()}<span>${raised} raised</span><span>${done} done in Tally</span></div>
+      <div class="sub">${syncLine()}<span>${raised} to fix in Tally</span><span>${done} done, waiting for sync</span></div>
     </div></div>
     <div class="wrap">
       <div class="kpis">
@@ -669,19 +750,69 @@ function acctView(){
         ${kpi(I.check,"Done in Tally — waiting for sync",done,"var(--teal)","var(--teal-bg)",60)}
       </div>
       <div class="panel up" style="animation-delay:80ms">
-        <div class="ph"><h3>Raised or with remarks</h3><span class="hint">Tap to see entries and reply</span></div>
+        <div class="ph"><h3>Raised</h3><span class="hint">Tap to see the entry, the fix and remarks</span></div>
         ${rows||`<div class="empty">${I.party} Nothing raised yet.</div>`}
       </div>
     </div>`;
 }
+
+// ---- Excel download (.xlsx made in the browser; no outside code) ----
+function downloadExcel(){
+  const list=raisedRows().filter(x=>x.s==="raised");
+  if(!list.length){ alert("Nothing raised to fix yet."); return; }
+  const head=["Book","Date","Vch Type","Vch No.","Ledger now","Change to","Amount","Narration","What to do","Checker","Raised by","Raised on","Remarks"];
+  const rows=list.map(x=>{ const f=x.f||{}; let from="",to="",amt="";
+    (f.before_lines||[]).forEach((b,k)=>{ const a=(f.after_lines||[])[k]; if(a&&a.ledger!==b.ledger){ from=b.ledger; to=a.ledger; }});
+    if(!from && x.entry) from=x.it.ledgers[0];
+    amt=rowAmt(x);
+    const rms=(REMARKS[x.it.key]||[]).filter(r=>(r.entry||"")===x.entry).map(r=>person(r.by)+": "+r.body).join("\n");
+    return [x.it.book, x.date?dmy(x.date):"", x.vt, x.vno, from || x.it.label, to, amt, f.narration||"",
+      f.sure?f.suggestion:(f.question?("Answer given: see remarks. "+f.suggestion):(KINDS[x.it.kind].t+": "+x.it.label)),
+      f.verdict==="pass"?"OK to post":f.verdict==="warn"?"OK - review":f.verdict==="fail"?"Blocked":"",
+      person(x.sh.by), new Date(x.sh.at).toLocaleDateString("en-GB"), rms]; });
+  const blob=xlsx("Corrections", [head, ...rows], [26,11,10,9,24,22,13,40,60,12,11,11,50]);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="Corrections_for_Sayan_"+new Date().toISOString().slice(0,10)+".xlsx"; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+function xlsx(sheetName, rows, widths){
+  const x=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+  const col=n=>{let s="";n++;while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${
+    rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>`<c r="${col(ci)}${ri+1}" t="inlineStr" s="${ri?2:1}"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join("")}</row>`).join("")
+  }</sheetData><autoFilter ref="A1:${col(rows[0].length-1)}${rows.length}"/></worksheet>`;
+  const files={
+    "[Content_Types].xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sheetName)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${x(sheetName)}'!$A$1:$${col(rows[0].length-1)}$${rows.length}</definedName></definedNames></workbook>`,
+    "xl/_rels/workbook.xml.rels":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    "xl/worksheets/sheet1.xml":sheet };
+  return new Blob([zipStore(files)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function zipStore(files){            // plain ZIP, no compression — enough for a small sheet
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
+  const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+  const u16=(v,o,a)=>{a[o]=v&255;a[o+1]=(v>>>8)&255;}, u32=(v,o,a)=>{a[o]=v&255;a[o+1]=(v>>>8)&255;a[o+2]=(v>>>16)&255;a[o+3]=(v>>>24)&255;};
+  for(const name in files){ const nb=enc.encode(name), db=enc.encode(files[name]), c=crc(db);
+    const h=new Uint8Array(30+nb.length); u32(0x04034b50,0,h);u16(20,4,h);u16(0x0800,6,h);u16(0,8,h);u16(0,10,h);u16(0x21,12,h);
+    u32(c,14,h);u32(db.length,18,h);u32(db.length,22,h);u16(nb.length,26,h);u16(0,28,h);h.set(nb,30); parts.push(h,db);
+    const cd=new Uint8Array(46+nb.length); u32(0x02014b50,0,cd);u16(20,4,cd);u16(20,6,cd);u16(0x0800,8,cd);u16(0,10,cd);u16(0,12,cd);u16(0x21,14,cd);
+    u32(c,16,cd);u32(db.length,20,cd);u32(db.length,24,cd);u16(nb.length,28,cd);u32(off,42,cd);cd.set(nb,46); central.push(cd);
+    off+=h.length+db.length; }
+  const csize=central.reduce((s,a)=>s+a.length,0), end=new Uint8Array(22);
+  u32(0x06054b50,0,end);u16(central.length,8,end);u16(central.length,10,end);u32(csize,12,end);u32(off,16,end);
+  return new Blob([...parts,...central,end]);
+}
 function toggleRev(){showReviewed=!showReviewed;render();}
-function copyList(i){const b=DATA.books[i];const raised=b.items.filter(x=>stOf(x)==="raised");
+function copyList(i){const b=DATA.books[i];const raised=raisedRows().filter(x=>x.it.book===b.name&&x.s==="raised");
   if(!raised.length){alert("Raise some items first.");return;}
-  const t=`Corrections to raise — ${b.name} (${raised.length}):\n`+raised.map((x,k)=>{const r=REMARKS[x.key]||[];
-    return `${k+1}. ${KINDS[x.kind].t}: ${x.label}${x.amount!=null?" ("+drcr(x.amount)+")":""}`+r.filter(m=>!m.entry).map(m=>`\n   - ${person(m.by)}: ${m.body}`).join("");}).join("\n");
+  const t=`Corrections to raise — ${b.name} (${raised.length}):\n`+raised.map((x,k)=>
+    `${k+1}. ${KINDS[x.it.kind].t}: ${x.entry?`${x.vt} ${x.vno} (${dmy(x.date)})`:x.it.label}`+(x.f?`\n   ${x.f.sure?x.f.suggestion:"Q: "+(x.f.question||"")}`:"")+
+    rmsOf(x.it,x.entry).map(m=>`\n   - ${person(m.by)}: ${m.body}`).join("")).join("\n");
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert("Copied "+raised.length+" item(s)."),()=>prompt("Copy:",t));
   else prompt("Copy:",t);}
-
 // ---- boot: fetch the public key, then sign in ----
 (async()=>{
   try{ const r=await fetch(BASE+"/functions/v1/tally/signin").then(x=>x.ok?x.json():null).catch(()=>null);
