@@ -109,7 +109,11 @@
   .sech .n{margin-left:auto;font-weight:600;color:var(--faint);font-size:12.5px}
   .item{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line)}
   .item .name{flex:1;font-size:14px;min-width:0}
-  .item.done .name{color:var(--faint);text-decoration:line-through}
+  .item.done .name{color:var(--faint)}
+  .item.done .lbl{text-decoration:line-through}
+  .who{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:#7f1d1d;color:#fff;
+    padding:10px 16px;border-radius:10px;font-size:13.5px;box-shadow:var(--shadow-lg);animation:up .3s both;max-width:calc(100% - 32px)}
   .amt{font-size:13px;font-weight:700;padding:4px 10px;border-radius:9px;background:var(--amber-bg);color:var(--amber);
     white-space:nowrap;font-variant-numeric:tabular-nums}
   .acts{display:flex;gap:6px;flex-shrink:0;align-items:center}
@@ -178,7 +182,9 @@
 <script>
 'use strict';
 const BASE = "https://grlsclxkxdovoyiojlwz.supabase.co";
-let KEY = "", token = "", factorId = null, me = "", DATA = null, view = null, showReviewed = false;
+let KEY = "", token = "", refreshTok = "", factorId = null, me = "", DATA = null, view = null, showReviewed = false;
+let SHARED = {}, ITEMS = [], lastSync = null, tokTimer = null, pollTimer = null, booksTimer = null, busy = false;
+const POLL_MS = 30000, BOOKS_MS = 300000;   // statuses every 30 s, book figures every 5 min
 
 const el = () => document.getElementById("app");
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -207,12 +213,26 @@ const I = {
   party:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
 };
 
-async function http(path, method, body){
+// ---- sign-in session: keep it alive while the page is open ----
+function keepSession(s){
+  token=s.access_token||token; refreshTok=s.refresh_token||refreshTok;
+  clearTimeout(tokTimer);
+  const ms=Math.max(60, (Number(s.expires_in)||3600)-120)*1000;
+  tokTimer=setTimeout(renew, ms);
+}
+async function renew(){
+  if(!refreshTok) return false;
+  try{ const s=await http("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:refreshTok},true);
+       keepSession(s); return true; }
+  catch(e){ signOut("Your sign-in expired. Please sign in again."); return false; }
+}
+async function http(path, method, body, noRetry){
   let r, j=null;
   try{ r = await fetch(BASE+path,{method,headers:{apikey:KEY,"Content-Type":"application/json",
        ...(token?{Authorization:"Bearer "+token}:{})},body:body&&JSON.stringify(body)});
        j = await r.json().catch(()=>null); }
   catch{ throw new Error("Cannot reach the server. Check the internet."); }
+  if(r.status===401 && !noRetry && token && !path.startsWith("/auth/") && await renew()) return http(path,method,body,true);
   if(!r.ok) throw new Error(path.includes("grant_type")?(r.status===429?"Too many tries. Wait a few minutes.":"Wrong short name or password.")
       :path.includes("/verify")?"Wrong code.":(j&&j.message)||"The server refused. Try again.");
   return j||{};
@@ -255,26 +275,58 @@ function flags(rows){
 // demo / test companies (names starting "ZZ") are not shown
 const isDemo = name => /^\s*zz\b/i.test(name||"");
 
-async function loadData(){
-  el().innerHTML='<div class="auth"><div class="center"><div class="loader"><div class="spin"></div>Loading your books…</div></div></div>';
+// first load shows a spinner; the 5-minute refresh runs quietly and keeps the open view
+async function loadData(quiet){
+  if(!quiet) el().innerHTML='<div class="auth"><div class="center"><div class="loader"><div class="spin"></div>Loading your books…</div></div></div>';
   const books = (await rpc("ask_books")).filter(b=>!isDemo(b.book));
-  const out=[];
+  const out=[], all=[];
   for(const b of books){
     const rows = await rpc("ask_ledgers",{book:b.book,max_rows:1000});
     const items = flags(rows);
-    out.push({name:b.book, ...tiles(rows), items, to_review:items.length,
-              last:b.last_checked||""});
+    items.forEach(it=>{ it.book=b.book; it.key=b.book+"||"+it.id; it.idx=all.length; all.push(it); });
+    out.push({name:b.book, ...tiles(rows), items, to_review:items.length, last:b.last_checked||""});
   }
-  DATA={books:out, me}; view=null; render();
+  const keepView = quiet && DATA && view!=null ? DATA.books[view] && DATA.books[view].name : null;
+  ITEMS=all; DATA={books:out, me};
+  view = keepView ? out.findIndex(b=>b.name===keepView) : (quiet ? view : null);
+  if(view<0) view=null;
+  await loadShared(true);
+  render(); startTimers();
 }
 
-// ---- status (per viewer for now) ----
-const SKEY="aios_corr_status";
-function loadStatus(){try{return JSON.parse(localStorage.getItem(SKEY)||"{}");}catch(e){return {};}}
-let status = loadStatus();
-function setStatus(id,st){status[id]=st;try{localStorage.setItem(SKEY,JSON.stringify(status));}catch(e){}render();}
-const stOf = id => status[id]||"new";
-const active = b => b.items.filter(i=>["new","raised"].includes(stOf(i.id)));
+// ---- shared status: saved in Supabase, the same for everyone ----
+async function loadShared(noRender){
+  const rows = await rpc("ask_corrections");
+  const m={}; for(const r of rows) m[r.book+"||"+r.item]={status:r.status,by:r.by,at:r.at,note:r.note};
+  SHARED=m; lastSync=new Date();
+  if(!noRender && !busy) render();
+}
+function startTimers(){
+  clearInterval(pollTimer); clearInterval(booksTimer);
+  pollTimer=setInterval(()=>{ if(token && !document.hidden) loadShared().catch(()=>{}); }, POLL_MS);
+  booksTimer=setInterval(()=>{ if(token && !document.hidden) loadData(true).catch(()=>{}); }, BOOKS_MS);
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && token && DATA) loadShared().catch(()=>{}); });
+
+const stOf = it => (SHARED[it.key]||{}).status||"new";
+const active = b => b.items.filter(i=>["new","raised"].includes(stOf(i)));
+async function setStatus(idx,st){
+  const it=ITEMS[idx]; if(!it) return;
+  const before=SHARED[it.key];
+  if(st==="new") delete SHARED[it.key]; else SHARED[it.key]={status:st,by:DATA.me.split("@")[0],at:new Date().toISOString()};
+  busy=true; render();
+  try{ await rpc("set_correction",{book:it.book,item:it.id,status:st}); }
+  catch(e){ if(before) SHARED[it.key]=before; else delete SHARED[it.key]; toast("Not saved: "+e.message); }
+  busy=false; render();
+}
+function toast(msg){
+  const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+const ago = d => { if(!d) return ""; const s=(Date.now()-new Date(d))/1000;
+  if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+" min ago"; if(s<86400) return Math.floor(s/3600)+" h ago";
+  return new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short"}); };
+const hhmm = d => d ? d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) : "";
 
 // ---- name helpers ----
 function splitName(n){ // "AJAY KUMAR LADDHA - (from 1-Apr-26)" -> title + period
@@ -308,7 +360,7 @@ function signinView(err){
     try{
       const s=await http("/auth/v1/token?grant_type=password","POST",
         {email:n.includes("@")?n:n+"@people.tallydata.invalid",password:pw});
-      token=s.access_token; me=n;
+      keepSession(s); me=n;
       const u=await http("/auth/v1/user","GET");
       const f=(u.factors||[]).find(x=>x.factor_type==="totp"&&x.status==="verified");
       if(f){factorId=f.id; codeView();} else loadData();
@@ -327,11 +379,16 @@ function codeView(err){
     const code=document.getElementById("c").value, f="/auth/v1/factors/"+encodeURIComponent(factorId);
     const btn=document.getElementById("go"); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Checking…';
     try{ const ch=await http(f+"/challenge","POST",{});
-      token=(await http(f+"/verify","POST",{challenge_id:ch.id,code})).access_token; loadData();
+      keepSession(await http(f+"/verify","POST",{challenge_id:ch.id,code})); loadData();
     }catch(e){ codeView(e.message); }
   });
 }
-function signOut(){ token=""; me=""; DATA=null; view=null; signinView(); }
+function signOut(msg){
+  if(token) fetch(BASE+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token}}).catch(()=>{});
+  clearTimeout(tokTimer); clearInterval(pollTimer); clearInterval(booksTimer);
+  token=""; refreshTok=""; me=""; DATA=null; view=null; SHARED={}; ITEMS=[]; signinView(typeof msg==="string"?msg:"");
+}
+const syncLine = () => `<span class="live"><span class="dot"></span>Live · updated ${esc(hhmm(lastSync))}</span>`;
 
 // ---- render (overview + book) ----
 function render(){ el().innerHTML = view==null ? overview() : bookView(view); }
@@ -340,7 +397,7 @@ const kpi=(icon,lab,val,c,cb,d,sm)=>`<div class="kpi up" style="--c:${c};--cb:${
 
 function overview(){
   const books=DATA.books; let tr=0,pr=0,fi=0;
-  books.forEach(b=>b.items.forEach(i=>{const s=stOf(i.id); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="fine")fi++;}));
+  books.forEach(b=>b.items.forEach(i=>{const s=stOf(i); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="fine")fi++;}));
   const max=Math.max(1,...books.map(b=>active(b).length));
   const order=books.map((b,i)=>({b,i,n:active(b).length})).sort((x,y)=>y.n-x.n);
   const rows=order.map(({b,i,n},k)=>{const nm=splitName(b.name), pal=PAL[i%PAL.length];
@@ -356,7 +413,7 @@ function overview(){
         <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div>
       <div class="greet">${greeting()},</div>
       <div class="h1">${esc(who)}</div>
-      <div class="sub"><span class="live"><span class="dot"></span>Live from Tally</span><span>${books.length} books</span><span>${tr} items to review</span></div>
+      <div class="sub">${syncLine()}<span>${books.length} books</span><span>${tr} items to review</span></div>
     </div></div>
     <div class="wrap">
       <div class="kpis">
@@ -377,20 +434,20 @@ function bookView(i){
     customer_credit:{t:"Customers showing a credit balance",ic:I.in,c:"var(--red)",cb:"var(--red-bg)"},
     supplier_debit:{t:"Suppliers showing a debit balance",ic:I.out,c:"var(--amber)",cb:"var(--amber-bg)"},
     duplicate:{t:"Possible duplicate ledgers",ic:I.dup,c:"var(--blue)",cb:"var(--blue-bg)"}};
-  const vis=x=>showReviewed||["new","raised"].includes(stOf(x.id));
+  const vis=x=>showReviewed||["new","raised"].includes(stOf(x));
   let secs="";
   for(const k in KINDS){ let it=b.items.filter(x=>x.kind===k&&vis(x)); if(!it.length)continue; const K=KINDS[k];
     it.sort((x,y)=>(y.amount||0)-(x.amount||0));
     secs+=`<div class="sech" style="--c:${K.c};--cb:${K.cb}"><span class="ic">${K.ic}</span>${K.t}<span class="n">${it.length}</span></div>`+it.map(row).join(""); }
   const body=secs||`<div class="empty">${I.party} Nothing to review in this book.</div>`;
-  const rev=b.items.filter(x=>!["new","raised"].includes(stOf(x.id))).length;
+  const rev=b.items.filter(x=>!["new","raised"].includes(stOf(x))).length;
   const tog=rev?`<div class="foot"><button class="link" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} reviewed</button></div>`:"";
   return `<div class="hero"><div class="in">
       <div class="topbar"><button class="back" onclick="open_(null)" aria-label="Back">${I.back}</button>
         <button class="ghost-w" onclick="copyList(${i})">${I.copy} Copy raised list</button></div>
       <div class="greet">${esc(nm.period||"Book")}</div>
       <div class="h1">${esc(titleCase(nm.title))}</div>
-      <div class="sub"><span class="live"><span class="dot"></span>Live from Tally</span><span>${active(b).length} items to review</span></div>
+      <div class="sub">${syncLine()}<span>${active(b).length} items to review</span></div>
     </div></div>
     <div class="wrap">
       <div class="kpis">
@@ -406,18 +463,18 @@ function bookView(i){
     </div>`;
 }
 function row(i){
-  const s=stOf(i.id);
+  const s=stOf(i), sh=SHARED[i.key];
   const amt=i.amount!=null?`<span class="amt">${inr(i.amount)}</span>`:`<span class="pill p-blue">duplicate</span>`;
-  const id=i.id.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
   let right;
-  if(s==="new") right=`<button class="btn pri" onclick="setStatus('${id}','raised')">Raise</button><button class="btn" onclick="setStatus('${id}','fine')">It's fine</button>`;
-  else if(s==="raised") right=`<span class="st prog">● In progress</span><button class="link" onclick="setStatus('${id}','new')">Undo</button>`;
-  else right=`<span class="st rev">✓ Reviewed</span><button class="link" onclick="setStatus('${id}','new')">Undo</button>`;
-  return `<div class="item ${s==='fine'?'done':''}"><span class="name">${esc(i.label)}</span>${amt}<div class="acts">${right}</div></div>`;
+  if(s==="new") right=`<button class="btn pri" onclick="setStatus(${i.idx},'raised')">Raise</button><button class="btn" onclick="setStatus(${i.idx},'fine')">It's fine</button>`;
+  else if(s==="raised") right=`<span class="st prog">● In progress</span><button class="link" onclick="setStatus(${i.idx},'new')">Undo</button>`;
+  else right=`<span class="st rev">✓ Reviewed</span><button class="link" onclick="setStatus(${i.idx},'new')">Undo</button>`;
+  const who = sh ? `<span class="who">${s==="raised"?"Raised":"Marked fine"} by ${esc(titleCase(String(sh.by||"").split("@")[0]))} · ${esc(ago(sh.at))}</span>` : "";
+  return `<div class="item ${s==='fine'?'done':''}"><span class="name"><span class="lbl">${esc(i.label)}</span>${who}</span>${amt}<div class="acts">${right}</div></div>`;
 }
 function open_(i){view=i;showReviewed=false;scrollTo(0,0);render();}
 function toggleRev(){showReviewed=!showReviewed;render();}
-function copyList(i){const b=DATA.books[i];const raised=b.items.filter(x=>stOf(x.id)==="raised");
+function copyList(i){const b=DATA.books[i];const raised=b.items.filter(x=>stOf(x)==="raised");
   if(!raised.length){alert("Raise some items first.");return;}
   const t=`Corrections to raise — ${b.name} (${raised.length}):\n`+raised.map((x,k)=>`${k+1}. ${x.label}${x.amount!=null?" ("+inr(x.amount)+")":""}`).join("\n");
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert("Copied "+raised.length+" item(s)."),()=>prompt("Copy:",t));
