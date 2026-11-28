@@ -5,60 +5,175 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1b3d">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://grlsclxkxdovoyiojlwz.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Family accounts — dashboard</title>
+<title>Family accounts</title>
 <style>
-  :root{--bg:#f6f7f9;--card:#fff;--ink:#1a2330;--muted:#64748b;--faint:#94a3b8;
-    --line:#e5e9f0;--navy:#1F3A5F;--warn-bg:#FAEEDA;--warn:#854F0B;
-    --accent-bg:#E6F1FB;--accent:#185FA5;--good:#2E7D32;--radius:10px}
-  @media (prefers-color-scheme: dark){:root{--bg:#14171c;--card:#1d2127;--ink:#e7e9ee;
-    --muted:#9aa4b2;--faint:#6b7480;--line:#2b313a;--navy:#9db7d8;--warn-bg:#3a2e12;
-    --warn:#f0c674;--accent-bg:#12283f;--accent:#7fb2e8;--good:#7bc47f}}
+  :root{
+    --bg:#eef1f7;--card:#ffffff;--ink:#0f172a;--muted:#5b6b84;--faint:#94a3b8;--line:#e3e8f1;
+    --hero1:#0f1b3d;--hero2:#243b8a;--hero3:#0e7490;
+    --brand:#4f46e5;--brand2:#0891b2;
+    --amber:#d97706;--amber-bg:#fef3c7;--red:#dc2626;--red-bg:#fee2e2;
+    --blue:#2563eb;--blue-bg:#dbeafe;--green:#059669;--green-bg:#d1fae5;
+    --violet:#7c3aed;--violet-bg:#ede9fe;--teal:#0d9488;--teal-bg:#ccfbf1;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);
+    --shadow-lg:0 2px 4px rgba(15,23,42,.08),0 18px 40px rgba(15,23,42,.12);
+    --r:16px;
+  }
+  @media (prefers-color-scheme: dark){:root{
+    --bg:#0a0f1e;--card:#121a2e;--ink:#e8edf7;--muted:#9aa8c0;--faint:#64748b;--line:#1f2a44;
+    --amber:#fbbf24;--amber-bg:rgba(251,191,36,.14);--red:#f87171;--red-bg:rgba(248,113,113,.14);
+    --blue:#60a5fa;--blue-bg:rgba(96,165,250,.14);--green:#34d399;--green-bg:rgba(52,211,153,.14);
+    --violet:#a78bfa;--violet-bg:rgba(167,139,250,.14);--teal:#2dd4bf;--teal-bg:rgba(45,212,191,.14);
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.35),0 18px 40px rgba(0,0,0,.4);
+  }}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,Segoe UI,Roboto,system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 48px}
-  h1{font-size:19px;font-weight:600;margin:0}
-  h3{font-size:16px;font-weight:600;margin:0}
-  .muted{color:var(--muted)}
-  .sync{font-size:12px;color:var(--muted)}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
-  .tile{background:var(--card);border:0.5px solid var(--line);border-radius:var(--radius);padding:12px 14px}
-  .tile .lab{font-size:12.5px;color:var(--muted)}
-  .tile .val{font-size:22px;font-weight:600;margin-top:2px}
-  .val.warn{color:var(--warn)}.val.good{color:var(--good)}
-  .card{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:14px}
-  .brow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:0.5px solid var(--line);cursor:pointer}
-  .brow:last-child{border-bottom:0}
-  .badge{font-size:12px;font-weight:600;padding:2px 10px;border-radius:12px;white-space:nowrap}
-  .b-warn{background:var(--warn-bg);color:var(--warn)}
-  .b-acc{background:var(--accent-bg);color:var(--accent)}
-  .b-good{color:var(--good);font-size:12.5px}
-  .sec{font-size:12.5px;color:var(--muted);margin:14px 0 2px}
-  .item{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:0.5px solid var(--line)}
-  .item:last-child{border-bottom:0}
-  .item .name{flex:1;font-size:14px}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI Variable","Segoe UI",-apple-system,Roboto,system-ui,sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+  svg{display:block}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .up{animation:up .45s cubic-bezier(.2,.7,.2,1) both}
+
+  /* hero */
+  .hero{position:relative;overflow:hidden;color:#fff;
+    background:radial-gradient(120% 140% at 100% 0%,var(--hero3) 0%,transparent 55%),
+               linear-gradient(135deg,var(--hero1) 0%,var(--hero2) 100%);
+    padding:22px 16px 92px}
+  .hero::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%)}
+  .hero .in{max-width:880px;margin:0 auto;position:relative;z-index:1}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:.2px;opacity:.95}
+  .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#818cf8,#22d3ee);box-shadow:0 6px 16px rgba(34,211,238,.35);font-weight:700;color:#0f1b3d}
+  .ghost-w{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:#fff;cursor:pointer;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:7px 12px;
+    backdrop-filter:blur(6px);transition:background .2s}
+  .ghost-w:hover{background:rgba(255,255,255,.22)}
+  .greet{margin-top:26px;font-size:14px;opacity:.8}
+  .h1{font-size:28px;font-weight:700;margin:2px 0 0;letter-spacing:-.3px;line-height:1.2}
+  .sub{margin-top:6px;font-size:13.5px;opacity:.78;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+  .live{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.25)}
+
+  .wrap{max-width:880px;margin:-68px auto 0;padding:0 16px 56px;position:relative;z-index:2}
+
+  /* kpi tiles */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);
+    border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+  .kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+  .kpi::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
+  .kpi .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--cb);color:var(--c)}
+  .kpi .lab{font-size:12.5px;color:var(--muted);margin-top:10px}
+  .kpi .val{font-size:24px;font-weight:700;letter-spacing:-.4px;margin-top:1px;font-variant-numeric:tabular-nums}
+  .kpi .val.sm{font-size:20px}
+
+  /* panels */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);margin-top:16px;overflow:hidden}
+  .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 10px}
+  .ph h3{margin:0;font-size:16px;font-weight:650}
+  .ph .hint{font-size:12.5px;color:var(--muted)}
+
+  /* books */
+  .book{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:13px 18px;
+    border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
+  .book:hover{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+  .book:hover .chev{transform:translateX(3px);color:var(--brand)}
+  .av{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;
+    background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 4px 12px color-mix(in srgb,var(--a1) 35%,transparent)}
+  .bname{font-weight:600;font-size:14.5px;line-height:1.3}
+  .bmeta{font-size:12px;color:var(--muted);margin-top:2px}
+  .bar{height:6px;border-radius:6px;background:var(--line);margin-top:7px;overflow:hidden;max-width:340px}
+  .bar i{display:block;height:100%;border-radius:6px;transform-origin:left;animation:grow .7s cubic-bezier(.2,.7,.2,1) both;
+    background:linear-gradient(90deg,#f59e0b,#ef4444)}
+  .right{display:flex;align-items:center;gap:10px}
+  .chev{color:var(--faint);transition:transform .2s,color .2s}
+  .pill{font-size:12.5px;font-weight:650;padding:4px 11px;border-radius:999px;white-space:nowrap}
+  .p-amber{background:var(--amber-bg);color:var(--amber)}
+  .p-green{background:var(--green-bg);color:var(--green);display:inline-flex;gap:5px;align-items:center}
+  .p-blue{background:var(--blue-bg);color:var(--blue)}
+
+  /* book view */
+  .back{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;cursor:pointer;color:#fff;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);transition:background .2s}
+  .back:hover{background:rgba(255,255,255,.24)}
+  .sech{display:flex;align-items:center;gap:10px;padding:14px 18px 6px;font-size:13px;font-weight:650;color:var(--muted)}
+  .sech .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--cb);color:var(--c)}
+  .sech .n{margin-left:auto;font-weight:600;color:var(--faint);font-size:12.5px}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line)}
+  .item .name{flex:1;font-size:14px;min-width:0}
   .item.done .name{color:var(--faint);text-decoration:line-through}
-  .amt{font-size:12px;font-weight:600;padding:2px 9px;border-radius:12px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
-  button{font:inherit;font-size:13px;border:0.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
-  button:hover{border-color:var(--navy)}
-  button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
-  @media (prefers-color-scheme: dark){button.pri{color:#0f1317}}
-  .mini{padding:4px 10px;font-size:12.5px}
-  .back{border:0.5px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--card);cursor:pointer}
-  .st{font-size:12px;color:var(--muted);padding:2px 8px}
-  .empty{color:var(--good);font-size:13.5px;padding:10px 2px}
-  .toggle{font-size:12.5px;color:var(--accent);cursor:pointer;background:none;border:0;padding:8px 2px}
-  .signin{max-width:360px;margin:8vh auto 0}
-  .signin label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
-  .signin input{width:100%;padding:10px 12px;border:0.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
-  .signin .main{width:100%;margin-top:16px;padding:11px}
-  .err{color:#C62828;font-size:13px;margin-top:10px;min-height:18px}
-  .center{text-align:center;color:var(--muted);padding:12vh 0;font-size:14px}
+  .amt{font-size:13px;font-weight:700;padding:4px 10px;border-radius:9px;background:var(--amber-bg);color:var(--amber);
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .acts{display:flex;gap:6px;flex-shrink:0;align-items:center}
+  .btn{font:inherit;font-size:13px;font-weight:600;border-radius:10px;padding:7px 13px;cursor:pointer;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);transition:transform .12s,box-shadow .2s,border-color .2s}
+  .btn:hover{border-color:var(--brand);transform:translateY(-1px)}
+  .btn:active{transform:none}
+  .btn.pri{border:0;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));
+    box-shadow:0 4px 14px color-mix(in srgb,var(--brand) 35%,transparent)}
+  .btn.pri:hover{box-shadow:0 6px 18px color-mix(in srgb,var(--brand) 45%,transparent)}
+  .st{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px}
+  .st.prog{background:var(--blue-bg);color:var(--blue)}
+  .st.rev{background:var(--green-bg);color:var(--green)}
+  .link{font:inherit;font-size:12.5px;color:var(--muted);background:none;border:0;cursor:pointer;text-decoration:underline;padding:4px}
+  .empty{display:flex;align-items:center;gap:12px;padding:22px 18px;color:var(--green);font-weight:600;border-top:1px solid var(--line)}
+  .foot{padding:12px 18px 16px;border-top:1px solid var(--line)}
+  @media (max-width:560px){
+    .item{flex-wrap:wrap}.item .name{flex-basis:calc(100% - 100px)}
+    .acts{width:100%;justify-content:flex-end}
+  }
+
+  /* sign in */
+  .auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;position:relative;overflow:hidden;
+    background:radial-gradient(60% 50% at 85% 10%,rgba(34,211,238,.35),transparent 70%),
+               radial-gradient(55% 55% at 10% 90%,rgba(129,140,248,.40),transparent 70%),
+               linear-gradient(140deg,#0a1230 0%,#1e2f78 55%,#0e4f6b 100%)}
+  .auth::before,.auth::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+  .auth::before{width:520px;height:520px;right:-180px;top:-200px}
+  .auth::after{width:380px;height:380px;left:-140px;bottom:-160px}
+  .glass{width:100%;max-width:400px;position:relative;z-index:1;color:#fff;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:22px;
+    padding:30px 26px 24px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 30px 60px rgba(0,0,0,.35)}
+  .glass .logo{width:48px;height:48px;border-radius:14px;font-size:20px}
+  .glass h1{font-size:24px;margin:18px 0 2px;font-weight:700;letter-spacing:-.3px}
+  .glass .lead{font-size:13.5px;opacity:.75}
+  .fld{margin-top:16px}
+  .fld label{display:block;font-size:12.5px;opacity:.8;margin-bottom:6px}
+  .inp{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);
+    border-radius:12px;padding:0 12px;transition:border-color .2s,background .2s}
+  .inp:focus-within{border-color:#67e8f9;background:rgba(255,255,255,.13);box-shadow:0 0 0 4px rgba(103,232,249,.15)}
+  .inp svg{opacity:.7;flex-shrink:0}
+  .inp input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:15px;padding:12px 0}
+  .inp input::placeholder{color:rgba(255,255,255,.45)}
+  .eye{background:none;border:0;color:#fff;opacity:.6;cursor:pointer;padding:4px}
+  .eye:hover{opacity:1}
+  .go{width:100%;margin-top:20px;font:inherit;font-size:15px;font-weight:650;color:#0a1230;border:0;border-radius:12px;padding:13px;cursor:pointer;
+    background:linear-gradient(135deg,#a5b4fc,#67e8f9);box-shadow:0 10px 24px rgba(103,232,249,.3);
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,box-shadow .2s}
+  .go:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(103,232,249,.4)}
+  .go:disabled{opacity:.7;cursor:wait;transform:none}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(10,18,48,.3);border-top-color:#0a1230;animation:spin .8s linear infinite}
+  .err{color:#fecaca;font-size:13px;margin-top:12px;min-height:18px}
+  .secure{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:18px;font-size:12px;opacity:.65}
+
+  .center{min-height:60vh;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center}
+  .loader{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .loader .spin{width:28px;height:28px;border-color:var(--line);border-top-color:var(--brand)}
+  .auth .center{color:#fff;opacity:.8}
+  .auth .loader .spin{border-color:rgba(255,255,255,.25);border-top-color:#67e8f9}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><div class="center">Loading…</div></div>
+<div id="app"><div class="center"><div class="loader"><div class="spin"></div>Loading…</div></div></div>
 
 <script>
 'use strict';
@@ -68,6 +183,29 @@ let KEY = "", token = "", factorId = null, me = "", DATA = null, view = null, sh
 const el = () => document.getElementById("app");
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const inr = n => (n==null?"":"₹"+Number(n).toLocaleString("en-IN"));
+
+// ---- icons (inline, no external files) ----
+const I = {
+  books:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/></svg>',
+  alert:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  clock:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  checkS:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  bank:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/></svg>',
+  in:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17M7 8v9h9"/></svg>',
+  out:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+  user:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  lock:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  shield:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  eye:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  arrow:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>',
+  chev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+  logout:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+  copy:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  dup:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/></svg>',
+  party:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
+};
 
 async function http(path, method, body){
   let r, j=null;
@@ -114,9 +252,12 @@ function flags(rows){
   return items;
 }
 
+// demo / test companies (names starting "ZZ") are not shown
+const isDemo = name => /^\s*zz\b/i.test(name||"");
+
 async function loadData(){
-  el().innerHTML='<div class="center">Loading your books…</div>';
-  const books = await rpc("ask_books");
+  el().innerHTML='<div class="auth"><div class="center"><div class="loader"><div class="spin"></div>Loading your books…</div></div></div>';
+  const books = (await rpc("ask_books")).filter(b=>!isDemo(b.book));
   const out=[];
   for(const b of books){
     const rows = await rpc("ask_ledgers",{book:b.book,max_rows:1000});
@@ -135,18 +276,35 @@ function setStatus(id,st){status[id]=st;try{localStorage.setItem(SKEY,JSON.strin
 const stOf = id => status[id]||"new";
 const active = b => b.items.filter(i=>["new","raised"].includes(stOf(i.id)));
 
+// ---- name helpers ----
+function splitName(n){ // "AJAY KUMAR LADDHA - (from 1-Apr-26)" -> title + period
+  const m=String(n).match(/^(.*?)\s*-\s*\((.*)\)\s*$/);
+  return {title:m?m[1]:n, period:m?m[2]:""};
+}
+const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase()).replace(/\b(Llp|Huf)\b/g,w=>w.toUpperCase());
+function initials(t){ const w=toks(t).filter(x=>!/^\d/.test(x)); return ((w[0]||"?")[0]+((w[1]||"")[0]||"")).toUpperCase(); }
+const PAL=[["#6366f1","#22d3ee"],["#f59e0b","#ef4444"],["#10b981","#0ea5e9"],["#ec4899","#8b5cf6"],["#0ea5e9","#6366f1"],["#14b8a6","#84cc16"],["#f97316","#e11d48"],["#8b5cf6","#06b6d4"]];
+const greeting = () => { const h=new Date().getHours(); return h<12?"Good morning":h<17?"Good afternoon":"Good evening"; };
+
 // ---- sign in ----
 function signinView(err){
-  el().innerHTML=`<form class="signin card" id="f">
+  el().innerHTML=`<div class="auth"><form class="glass up" id="f">
+    <div class="logo">₹</div>
     <h1>Family accounts</h1>
-    <div class="muted" style="font-size:13px;margin-top:4px">Sign in to see your books</div>
-    <label>Short name or email</label><input id="u" autocapitalize="none" autocomplete="username" required>
-    <label>Password</label><input id="p" type="password" autocomplete="current-password" required>
+    <div class="lead">Sign in to review your books</div>
+    <div class="fld"><label for="u">Short name or email</label>
+      <div class="inp">${I.user}<input id="u" autocapitalize="none" autocomplete="username" placeholder="e.g. ajay" required></div></div>
+    <div class="fld"><label for="p">Password</label>
+      <div class="inp">${I.lock}<input id="p" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <button type="button" class="eye" id="eye" aria-label="Show password">${I.eye}</button></div></div>
     <div class="err">${esc(err||"")}</div>
-    <button class="main pri">Sign in</button></form>`;
+    <button class="go" id="go">Sign in ${I.arrow}</button>
+    <div class="secure">${I.shield} Secure sign-in · your data loads only after you sign in</div>
+  </form></div>`;
+  document.getElementById("eye").onclick=()=>{const p=document.getElementById("p");p.type=p.type==="password"?"text":"password";};
   document.getElementById("f").addEventListener("submit",async ev=>{ev.preventDefault();
     const n=document.getElementById("u").value.trim().toLowerCase(), pw=document.getElementById("p").value;
-    const btn=ev.submitter; btn.disabled=true;
+    const btn=document.getElementById("go"); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Signing in…';
     try{
       const s=await http("/auth/v1/token?grant_type=password","POST",
         {email:n.includes("@")?n:n+"@people.tallydata.invalid",password:pw});
@@ -154,16 +312,20 @@ function signinView(err){
       const u=await http("/auth/v1/user","GET");
       const f=(u.factors||[]).find(x=>x.factor_type==="totp"&&x.status==="verified");
       if(f){factorId=f.id; codeView();} else loadData();
-    }catch(e){ btn.disabled=false; signinView(e.message); }
+    }catch(e){ signinView(e.message); }
   });
 }
 function codeView(err){
-  el().innerHTML=`<form class="signin card" id="f">
-    <h1>Two-step sign-in</h1><div class="muted" style="font-size:13px;margin-top:4px">Enter the 6-digit code from your app</div>
-    <label>Code</label><input id="c" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
-    <div class="err">${esc(err||"")}</div><button class="main pri">Continue</button></form>`;
+  el().innerHTML=`<div class="auth"><form class="glass up" id="f">
+    <div class="logo">${I.shield}</div>
+    <h1>Two-step sign-in</h1><div class="lead">Enter the 6-digit code from your authenticator app</div>
+    <div class="fld"><label for="c">Code</label>
+      <div class="inp">${I.lock}<input id="c" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required style="letter-spacing:6px"></div></div>
+    <div class="err">${esc(err||"")}</div><button class="go" id="go">Continue ${I.arrow}</button></form></div>`;
+  document.getElementById("c").focus();
   document.getElementById("f").addEventListener("submit",async ev=>{ev.preventDefault();
     const code=document.getElementById("c").value, f="/auth/v1/factors/"+encodeURIComponent(factorId);
+    const btn=document.getElementById("go"); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Checking…';
     try{ const ch=await http(f+"/challenge","POST",{});
       token=(await http(f+"/verify","POST",{challenge_id:ch.id,code})).access_token; loadData();
     }catch(e){ codeView(e.message); }
@@ -173,47 +335,85 @@ function signOut(){ token=""; me=""; DATA=null; view=null; signinView(); }
 
 // ---- render (overview + book) ----
 function render(){ el().innerHTML = view==null ? overview() : bookView(view); }
+const kpi=(icon,lab,val,c,cb,d,sm)=>`<div class="kpi up" style="--c:${c};--cb:${cb};animation-delay:${d}ms">
+  <div class="ic">${icon}</div><div class="lab">${lab}</div><div class="val${sm?" sm":""}">${val}</div></div>`;
+
 function overview(){
   const books=DATA.books; let tr=0,pr=0,fi=0;
   books.forEach(b=>b.items.forEach(i=>{const s=stOf(i.id); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="fine")fi++;}));
-  const tile=(l,v,c="")=>`<div class="tile"><div class="lab">${l}</div><div class="val ${c}">${v}</div></div>`;
-  const rows=books.map((b,i)=>{const n=active(b).length;
-    const badge=n>0?`<span class="badge b-warn">${n} to review</span>`:`<span class="b-good">✓ clear</span>`;
-    return `<div class="brow" onclick="open_(${i})"><span>${esc(b.name)}</span>${badge}</div>`;}).join("");
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <h1>Family accounts</h1><button class="mini" onclick="signOut()">Sign out</button></div>
-    <div class="muted" style="font-size:13px;margin-top:2px">${books.length} books · signed in as ${esc(DATA.me)} · live</div>
-    <div class="tiles">${tile("Books",books.length)}${tile("To review",tr,"warn")}${tile("In progress",pr)}${tile("Reviewed",fi,"good")}</div>
-    <div class="card"><h3>Your books</h3>${rows}</div>`;
+  const max=Math.max(1,...books.map(b=>active(b).length));
+  const order=books.map((b,i)=>({b,i,n:active(b).length})).sort((x,y)=>y.n-x.n);
+  const rows=order.map(({b,i,n},k)=>{const nm=splitName(b.name), pal=PAL[i%PAL.length];
+    const right=n>0?`<span class="pill p-amber">${n} to review</span>`:`<span class="pill p-green">${I.checkS} Clear</span>`;
+    const bar=n>0?`<div class="bar"><i style="width:${Math.max(6,Math.round(n/max*100))}%;animation-delay:${120+k*50}ms"></i></div>`:"";
+    return `<div class="book up" style="animation-delay:${80+k*40}ms" onclick="open_(${i})">
+      <div class="av" style="--a1:${pal[0]};--a2:${pal[1]}">${esc(initials(nm.title))}</div>
+      <div><div class="bname">${esc(titleCase(nm.title))}</div>${nm.period?`<div class="bmeta">${esc(nm.period)}</div>`:""}${bar}</div>
+      <div class="right">${right}<span class="chev">${I.chev}</span></div></div>`;}).join("");
+  const who=titleCase(String(DATA.me||"").split("@")[0].replace(/[._-]+/g," ").replace(/\d+/g,"").trim()||"there");
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
+        <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div>
+      <div class="greet">${greeting()},</div>
+      <div class="h1">${esc(who)}</div>
+      <div class="sub"><span class="live"><span class="dot"></span>Live from Tally</span><span>${books.length} books</span><span>${tr} items to review</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="kpis">
+        ${kpi(I.books,"Books",books.length,"#6366f1","color-mix(in srgb,#6366f1 14%,transparent)",0)}
+        ${kpi(I.alert,"To review",tr,"var(--amber)","var(--amber-bg)",60)}
+        ${kpi(I.clock,"In progress",pr,"var(--blue)","var(--blue-bg)",120)}
+        ${kpi(I.check,"Reviewed",fi,"var(--green)","var(--green-bg)",180)}
+      </div>
+      <div class="panel up" style="animation-delay:120ms">
+        <div class="ph"><h3>Your books</h3><span class="hint">Most items first · tap to open</span></div>
+        ${rows}
+      </div>
+    </div>`;
 }
 function bookView(i){
-  const b=DATA.books[i];
-  const tile=(l,v,c="")=>`<div class="tile"><div class="lab">${l}</div><div class="val ${c}">${v}</div></div>`;
-  const KINDS={customer_credit:"Customers showing a credit balance",supplier_debit:"Suppliers showing a debit balance",duplicate:"Possible duplicate ledgers"};
-  const vis=i2=>showReviewed||["new","raised"].includes(stOf(i2.id));
+  const b=DATA.books[i], nm=splitName(b.name);
+  const KINDS={
+    customer_credit:{t:"Customers showing a credit balance",ic:I.in,c:"var(--red)",cb:"var(--red-bg)"},
+    supplier_debit:{t:"Suppliers showing a debit balance",ic:I.out,c:"var(--amber)",cb:"var(--amber-bg)"},
+    duplicate:{t:"Possible duplicate ledgers",ic:I.dup,c:"var(--blue)",cb:"var(--blue-bg)"}};
+  const vis=x=>showReviewed||["new","raised"].includes(stOf(x.id));
   let secs="";
-  for(const k in KINDS){ let it=b.items.filter(x=>x.kind===k&&vis(x)); if(!it.length)continue;
-    it.sort((x,y)=>(y.amount||0)-(x.amount||0)); secs+=`<div class="sec">${KINDS[k]}</div>`+it.map(row).join(""); }
-  const body=secs||`<div class="empty">✓ Nothing to review in this book.</div>`;
+  for(const k in KINDS){ let it=b.items.filter(x=>x.kind===k&&vis(x)); if(!it.length)continue; const K=KINDS[k];
+    it.sort((x,y)=>(y.amount||0)-(x.amount||0));
+    secs+=`<div class="sech" style="--c:${K.c};--cb:${K.cb}"><span class="ic">${K.ic}</span>${K.t}<span class="n">${it.length}</span></div>`+it.map(row).join(""); }
+  const body=secs||`<div class="empty">${I.party} Nothing to review in this book.</div>`;
   const rev=b.items.filter(x=>!["new","raised"].includes(stOf(x.id))).length;
-  const tog=rev?`<button class="toggle" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} reviewed</button>`:"";
-  return `<div style="display:flex;align-items:center;gap:10px">
-      <button class="back" onclick="open_(null)" aria-label="Back">←</button>
-      <h1 style="flex:1">${esc(b.name)}</h1></div>
-    <div class="tiles">${tile("Cash & bank",inr(b.cash_bank))}${tile("Receivables",inr(b.receivables))}${tile("Payables",inr(b.payables))}${tile("To review",active(b).length,"warn")}</div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center">
-      <h3>Corrections to review</h3><button class="mini" onclick="copyList(${i})">Copy raised list</button></div>
-      ${body}${tog}</div>`;
+  const tog=rev?`<div class="foot"><button class="link" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} reviewed</button></div>`:"";
+  return `<div class="hero"><div class="in">
+      <div class="topbar"><button class="back" onclick="open_(null)" aria-label="Back">${I.back}</button>
+        <button class="ghost-w" onclick="copyList(${i})">${I.copy} Copy raised list</button></div>
+      <div class="greet">${esc(nm.period||"Book")}</div>
+      <div class="h1">${esc(titleCase(nm.title))}</div>
+      <div class="sub"><span class="live"><span class="dot"></span>Live from Tally</span><span>${active(b).length} items to review</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="kpis">
+        ${kpi(I.bank,"Cash & bank",inr(b.cash_bank),"var(--teal)","var(--teal-bg)",0,1)}
+        ${kpi(I.in,"Receivables",inr(b.receivables),"var(--blue)","var(--blue-bg)",60,1)}
+        ${kpi(I.out,"Payables",inr(b.payables),"var(--violet)","var(--violet-bg)",120,1)}
+        ${kpi(I.alert,"To review",active(b).length,"var(--amber)","var(--amber-bg)",180,1)}
+      </div>
+      <div class="panel up" style="animation-delay:120ms">
+        <div class="ph"><h3>Corrections to review</h3><span class="hint">Biggest first</span></div>
+        ${body}${tog}
+      </div>
+    </div>`;
 }
 function row(i){
   const s=stOf(i.id);
-  const amt=i.amount!=null?`<span class="amt">${inr(i.amount)}</span>`:`<span class="badge b-acc">duplicate</span>`;
+  const amt=i.amount!=null?`<span class="amt">${inr(i.amount)}</span>`:`<span class="pill p-blue">duplicate</span>`;
+  const id=i.id.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
   let right;
-  const id=i.id.replace(/'/g,"\\'");
-  if(s==="new") right=`<button class="mini pri" onclick="setStatus('${id}','raised')">Raise</button> <button class="mini" onclick="setStatus('${id}','fine')">It's fine</button>`;
-  else if(s==="raised") right=`<span class="st">● in progress</span> <button class="mini" onclick="setStatus('${id}','new')">Undo</button>`;
-  else right=`<span class="st">reviewed</span> <button class="mini" onclick="setStatus('${id}','new')">Undo</button>`;
-  return `<div class="item ${s==='fine'?'done':''}"><span class="name">${esc(i.label)}</span>${amt}${right}</div>`;
+  if(s==="new") right=`<button class="btn pri" onclick="setStatus('${id}','raised')">Raise</button><button class="btn" onclick="setStatus('${id}','fine')">It's fine</button>`;
+  else if(s==="raised") right=`<span class="st prog">● In progress</span><button class="link" onclick="setStatus('${id}','new')">Undo</button>`;
+  else right=`<span class="st rev">✓ Reviewed</span><button class="link" onclick="setStatus('${id}','new')">Undo</button>`;
+  return `<div class="item ${s==='fine'?'done':''}"><span class="name">${esc(i.label)}</span>${amt}<div class="acts">${right}</div></div>`;
 }
 function open_(i){view=i;showReviewed=false;scrollTo(0,0);render();}
 function toggleRev(){showReviewed=!showReviewed;render();}
@@ -226,9 +426,9 @@ function copyList(i){const b=DATA.books[i];const raised=b.items.filter(x=>stOf(x
 // ---- boot: fetch the public key, then sign in ----
 (async()=>{
   try{ const r=await fetch(BASE+"/functions/v1/tally/signin").then(x=>x.ok?x.json():null).catch(()=>null);
-    if(!r||!/^sb_publishable_/.test(r.key||"")){ el().innerHTML='<div class="center">Cannot reach the server. Reload in a minute.</div>'; return; }
+    if(!r||!/^sb_publishable_/.test(r.key||"")){ el().innerHTML='<div class="auth"><div class="center">Cannot reach the server. Reload in a minute.</div></div>'; return; }
     KEY=r.key; signinView();
-  }catch(e){ el().innerHTML='<div class="center">Cannot reach the server.</div>'; }
+  }catch(e){ el().innerHTML='<div class="auth"><div class="center">Cannot reach the server.</div></div>'; }
 })();
 </script>
 </body>
