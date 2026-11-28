@@ -233,6 +233,28 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .grps{padding:0 12px 12px}
+  .grp{margin-top:12px}
+  .gh{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px 8px;font-size:13px;font-weight:650;color:var(--muted);letter-spacing:.2px}
+  .gh .n{font-weight:600;color:var(--faint)}
+  .rows{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .rows .lrow+.lrow{border-top:1px solid var(--line)}
+  .lrow{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;background:var(--card);transition:background .15s}
+  .lrow:hover{background:color-mix(in srgb,var(--brand) 6%,var(--card))}
+  .lrow:hover .lchev{transform:translateX(3px);color:var(--brand)}
+  .lrow.faded .lname{color:var(--faint)}
+  .lmain{flex:1;min-width:0}
+  .lname{font-size:15px;font-weight:600;line-height:1.3;word-break:break-word}
+  .lstat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:12.5px;color:var(--muted)}
+  .lstat .d{display:inline-flex;align-items:center;gap:6px}
+  .lstat .d::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c,var(--faint))}
+  .lstat .d.green{--c:var(--green)} .lstat .d.amber{--c:var(--amber)} .lstat .d.blue{--c:var(--blue)} .lstat .d.teal{--c:var(--teal)}
+  .lstat .d.none::before{display:none}
+  .lamt{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lchev{color:var(--faint);transition:transform .2s,color .2s;flex-shrink:0}
+  .sib{margin:0 18px 14px;padding:12px;border:1px solid var(--line);border-radius:12px}
+  .sibh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13.5px}
+  .sibh span{color:var(--muted);font-size:12.5px}
   .nv{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
   .nvh{font-size:12.5px;font-weight:650;color:var(--muted);margin-bottom:4px}
   .nvl{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:2px 0}
@@ -371,6 +393,9 @@ async function loadData(quiet){
     const rows = await rpc("ask_review",{book:b.book});
     const items = flags(rows);
     items.forEach(it=>{ it.book=b.book; it.key=b.book+"||"+it.id; it.idx=all.length; all.push(it); });
+    // one row per ledger: the "wrong group" problem shows inside that ledger's suspense item
+    items.filter(w=>w.kind==="wrong_group").forEach(w=>{ const s=items.find(x=>x.kind==="suspense"&&x.label===w.label);
+      if(s){ w.merged=s.idx; s.sibling=w.idx; } });
     out.push({name:b.book, t:tiles(rows), items, last:b.last_checked||""});
   }
   // keep whatever is open across a quiet refresh (match by name, not position)
@@ -404,7 +429,7 @@ function startTimers(){
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && token && DATA) loadShared().catch(()=>{}); });
 
 const stOf = it => (SHARED[it.key]||{}).status||"new";
-const active = b => b.items.filter(i=>["new","raised","done"].includes(stOf(i)));
+const active = b => b.items.filter(i=>i.merged==null && ["new","raised","done"].includes(stOf(i)));
 const rmsOf = (it,entry) => (REMARKS[it.key]||[]).filter(r=>(r.entry||"")===(entry||""));
 const rmCount = it => (REMARKS[it.key]||[]).length;
 async function setStatus(idx,st,entry){
@@ -424,6 +449,7 @@ const fixOf = (it,entry) => FIXES[it.key+"#"+(entry||"")];
 function fixCounts(it){ let ready=0,ask=0,sent=0;
   for(const k in FIXES){ if(!k.startsWith(it.key+"#")) continue; const f=FIXES[k], e=k.slice(it.key.length+1);
     const s=e?stE(it,e):stOf(it); if(s==="raised"||s==="done"){sent++;continue;} if(f.sure&&f.verdict!=="fail")ready++; else if(!f.sure)ask++; }
+  if(it.sibling!=null){ const o=fixCounts(ITEMS[it.sibling]); ready+=o.ready; ask+=o.ask; sent+=o.sent; }
   return {ready,ask,sent}; }
 async function addRemark(idx, ei){
   const it=ITEMS[idx]; if(!it) return;
@@ -541,7 +567,7 @@ const statusPill = s => s==="raised"?`<span class="st prog">● Raised</span>`:s
 
 function overview(){
   const books=DATA.books; let tr=0,pr=0,dn=0,fi=0;
-  books.forEach(b=>b.items.forEach(i=>{const s=stOf(i); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="done")dn++;else fi++;}));
+  books.forEach(b=>b.items.forEach(i=>{if(i.merged!=null)return; const s=stOf(i); if(s==="new")tr++;else if(s==="raised")pr++;else if(s==="done")dn++;else fi++;}));
   const max=Math.max(1,...books.map(b=>active(b).length));
   const order=books.map((b,i)=>({b,i,n:active(b).length})).sort((x,y)=>y.n-x.n);
   const rows=order.map(({b,i,n},k)=>{const pal=PAL[i%PAL.length], sus=num(b.t.suspense);
@@ -577,11 +603,11 @@ function overview(){
 
 function bookView(i){
   const b=DATA.books[i];
-  const vis=x=>showReviewed||["new","raised","done"].includes(stOf(x));
+  const vis=x=>x.merged==null && (showReviewed||["new","raised","done"].includes(stOf(x)));
   let secs="";
   for(const k in KINDS){ let it=b.items.filter(x=>x.kind===k&&vis(x)); if(!it.length)continue; const K=KINDS[k];
     it.sort((x,y)=>Math.abs(num(y.amount))-Math.abs(num(x.amount)));
-    secs+=`<div class="sech" style="--c:${K.c};--cb:${K.cb}"><span class="ic">${I[K.ic]}</span>${K.t}<span class="n">${it.length}</span></div>`+it.map(row).join(""); }
+    secs+=`<div class="grp"><div class="gh"><span>${K.t}</span><span class="n">${it.length}</span></div><div class="rows">${it.map(row).join("")}</div></div>`; }
   const body=secs||`<div class="empty">${I.party} Nothing to review in this book.</div>`;
   const rev=b.items.filter(x=>stOf(x)==="fine").length;
   const tog=rev?`<div class="foot"><button class="link" onclick="toggleRev()">${showReviewed?"Hide":"Show"} ${rev} marked "It's fine"</button></div>`:"";
@@ -601,8 +627,8 @@ function bookView(i){
         ${kpi(I.sus,"Suspense A/c",drcr(t.suspense),num(t.suspense)?"var(--red)":"var(--green)",num(t.suspense)?"var(--red-bg)":"var(--green-bg)",160,1)}
       </div>
       <div class="panel up" style="animation-delay:120ms">
-        <div class="ph"><h3>To review</h3><span class="hint">Tap a ledger to see every entry and add remarks</span></div>
-        ${body}${tog}
+        <div class="ph"><h3>To review</h3><span class="hint">Tap a ledger to open it</span></div>
+        <div class="grps">${body}</div>${tog}
       </div>
     </div>`;
 }
@@ -612,18 +638,26 @@ function actions(i){
   if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="event.stopPropagation();setStatus(${i.idx},'done')">Done in Tally</button><button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
   return `${statusPill(s)}<button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
 }
+// one plain status line for a list row
+function rowStatus(i){
+  const s=stOf(i), sh=SHARED[i.key], fc=fixCounts(i), n=rmCount(i), out=[];
+  if(s==="raised") out.push(`<span class="d blue">Sent to Sayan · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>`);
+  else if(s==="done") out.push(`<span class="d teal">Done in Tally · ${esc(person(sh.by))}</span>`);
+  else if(s==="fine") out.push(`<span class="d green">Marked fine · ${esc(person(sh.by))}</span>`);
+  else {
+    if(fc.ready) out.push(`<span class="d green">${fc.ready} fix${fc.ready>1?"es":""} ready</span>`);
+    if(fc.ask) out.push(`<span class="d amber">${fc.ask>1?fc.ask+" need your answer":"Needs your answer"}</span>`);
+    if(fc.sent) out.push(`<span class="d blue">${fc.sent} sent to Sayan</span>`);
+    if(!out.length) out.push(`<span class="d grey">To review</span>`);
+  }
+  if(n) out.push(`<span class="d none">${n} remark${n>1?"s":""}</span>`);
+  return out.join("");
+}
 function row(i){
-  const s=stOf(i), sh=SHARED[i.key], n=rmCount(i), fc=fixCounts(i);
-  const amt=i.amount!=null?`<span class="amt">${esc(drcr(i.amount))}</span>`:i.kind==="duplicate"?`<span class="pill p-blue">duplicate</span>`:"";
-  const under=i.kind!=="duplicate"&&i.group?`<span class="under">Under: ${esc(i.group)}</span>`:"";
-  const who = sh ? `<span class="who">${s==="raised"?"Raised":s==="done"?"Done in Tally":"It's fine"} · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>` : "";
-  const rc = n?`<span class="rmc">${I.msg}${n}</span>`:"";
-  const fx = (fc.ready||fc.ask||fc.sent) ? `<span class="fxs">${fc.ready?`<span class="pill p-green">${fc.ready} fix${fc.ready>1?"es":""} ready</span>`:""}${fc.ask?`<span class="pill p-amber">${fc.ask} need${fc.ask>1?"":"s"} your answer</span>`:""}${fc.sent?`<span class="pill p-blue">${fc.sent} sent to Sayan</span>`:""}</span>` : "";
-  // an item whose fixes are per entry is raised entry by entry, inside the item
-  const perEntry = Object.keys(FIXES).some(k=>k.startsWith(i.key+"#")&&k.length>i.key.length+1);
-  const acts = perEntry ? `<button class="btn" onclick="event.stopPropagation();go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">Open</button>` : actions(i);
-  return `<div class="item tap ${s==='fine'?'done':''}" onclick="go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">
-    <span class="name"><span class="lbl">${esc(i.label)}</span>${rc}${under}${who}${fx}</span>${amt}<div class="acts">${acts}</div></div>`;
+  const amt=i.amount!=null?drcr(i.amount):"";
+  return `<div class="lrow ${stOf(i)==='fine'?'faded':''}" onclick="go({book:${DATA.books.findIndex(b=>b.name===i.book)},item:${i.idx}})">
+    <div class="lmain"><div class="lname">${esc(i.label)}</div><div class="lstat">${rowStatus(i)}</div></div>
+    ${amt?`<div class="lamt">${esc(amt)}</div>`:""}<span class="lchev">${I.chev}</span></div>`;
 }
 function thread(it, entry, ei){
   const list=rmsOf(it,entry), id="rm-"+it.idx+"-"+ei;
@@ -706,6 +740,8 @@ function itemView(idx){
           <div class="acts">${actions(it)}</div>
         </div>
         ${itemFix?`<div style="padding:0 18px 14px">${fixBox(itemFix)}</div>`:""}
+        ${it.sibling!=null?(()=>{const w=ITEMS[it.sibling];return `<div class="sib"><div class="sibh"><b>Ledger group</b><span>Under: ${esc(w.group)} — should be under Suspense A/c</span></div>
+          ${fixBox(fixOf(w,""))}<div class="acts" style="margin-top:8px;justify-content:flex-end">${actions(w)}</div></div>`;})():""}
         <div class="ph" style="border-top:1px solid var(--line)"><h3>Remarks</h3><span class="hint">Everyone with access sees these · Sayan acts on them in Tally</span></div>
         ${thread(it,"",-1)}
       </div>
