@@ -309,9 +309,9 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
-  .stl{display:grid;grid-template-columns:84px minmax(0,1fr) 120px 100px 100px 120px;gap:10px;align-items:baseline;font-size:13.5px}
+  .stl{display:grid;grid-template-columns:84px minmax(0,1fr) 150px 130px;gap:10px;align-items:baseline;font-size:13.5px}
   .stl .sa,.stl .sb{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .stl .sa.dr{color:var(--red)} .stl .sa.cr{color:var(--green)} .stl .sb{font-weight:650}
+  .stl .sa.dr,.stl b.dr{color:var(--green)} .stl .sa.cr,.stl b.cr{color:var(--red)} .stl .lab{color:var(--muted);font-weight:500;font-size:12.5px} .stl .sb{font-weight:650}
   .stl .sd{color:var(--muted);font-variant-numeric:tabular-nums} .stl .sv{font-size:12.5px;color:var(--muted)}
   .stl .sp{word-break:break-word}
   .sth{padding:8px 18px;border-top:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:650;color:var(--muted)}
@@ -321,13 +321,13 @@
   @media (max-width:640px){
     .stl{grid-template-columns:1fr auto;gap:2px 10px}
     .sth{display:none}
-    .stl .sd{grid-column:1;grid-row:1} .stl .sv{grid-column:2;grid-row:1;text-align:right}
-    .stl .sp{grid-column:1 / -1;grid-row:2;font-size:14px;font-weight:600}
+    .stl .sd{grid-column:1 / -1;grid-row:1}
+    .stl .sp{grid-column:1 / -1;grid-row:2;font-size:14px}
     .stl .sa{grid-row:3} .stl .sb{grid-row:3}
     .stl .sa:empty{display:none}
-    .stl .sa{grid-column:1;text-align:left} .stl .sa.dr::after{content:" Dr"} .stl .sa.cr::after{content:" Cr"}
+    .stl .sa{grid-column:1;text-align:left}
     .stl .sb{grid-column:2}
-    .sto .sp{grid-column:1;grid-row:1;font-size:13.5px} .sto .sb{grid-row:1} .sto .sa{grid-row:2} .sto .sd,.sto .sv{display:none}
+    .sto .sp{grid-column:1;grid-row:1;font-size:13.5px} .sto .sb{grid-row:1} .sto .sa{grid-row:2} .sto .sd{display:none}
   }
   .btabs{display:flex;gap:8px;margin-top:16px}
   .btab{flex:1;font:inherit;font-size:14px;font-weight:600;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
@@ -514,12 +514,12 @@ async function rpc(fn, args){
   return (j && j.rows) || [];
 }
 
-// ---- Tally wording: Dr / Cr exactly as Tally shows (Tally's own sign: minus = Dr) ----
+// ---- amounts: + = Debit, − = Credit (Tally's own sign is the opposite: minus = Dr) ----
 I.msg='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 I.sus='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>';
 const num = n => Number(n||0);
 const fmt = n => "₹"+Math.abs(Math.round(num(n)*100)/100).toLocaleString("en-IN",{maximumFractionDigits:2});
-const drcr = n => num(n)===0 ? "₹0" : fmt(n)+(num(n)<0?" Dr":" Cr");
+const drcr = n => num(n)===0 ? "₹0" : (num(n)<0?"+":"−")+fmt(n);   // + Debit, − Credit
 const inGroup = (r,g) => r.group===g || (Array.isArray(r.path) && r.path.includes(g));
 const isSusp = r => inGroup(r,"Suspense A/c") || /suspense/i.test(r.ledger||"");
 
@@ -527,8 +527,8 @@ const isSusp = r => inGroup(r,"Suspense A/c") || /suspense/i.test(r.ledger||"");
 const KINDS = {
   suspense:        {t:"Suspense A/c", ic:"sus", c:"var(--red)", cb:"var(--red-bg)"},
   wrong_group:     {t:"Suspense ledger under another group", ic:"sus", c:"var(--violet)", cb:"var(--violet-bg)"},
-  customer_credit: {t:"Sundry Debtors — Cr balance", ic:"in", c:"var(--red)", cb:"var(--red-bg)"},
-  supplier_debit:  {t:"Sundry Creditors — Dr balance", ic:"out", c:"var(--amber)", cb:"var(--amber-bg)"},
+  customer_credit: {t:"Sundry Debtors — showing −", ic:"in", c:"var(--red)", cb:"var(--red-bg)"},
+  supplier_debit:  {t:"Sundry Creditors — showing +", ic:"out", c:"var(--amber)", cb:"var(--amber-bg)"},
   duplicate:       {t:"Duplicate ledger names", ic:"dup", c:"var(--blue)", cb:"var(--blue-bg)"},
   change:          {t:"Change raised", ic:"msg", c:"var(--blue)", cb:"var(--blue-bg)"}
 };
@@ -892,8 +892,8 @@ function tbPanel(b, i){
       <label class="zl"><input type="checkbox" ${TBF.zero?"checked":""} onchange="TBF.zero=this.checked;render()"> Show ₹0 ledgers</label>
     </div>
     <div id="tblist">${tbList(b,i)}</div>
-    <div class="sum" style="font-weight:600"><span>Total</span><span>${esc(fmt(dr))} Dr · ${esc(fmt(cr))} Cr</span></div>
-    ${Math.abs(diff)>0.004?`<div class="anote" style="border:0">Dr and Cr differ by ${esc(drcr(diff))}: usually the difference in opening balances, or closing stock that is not in the ledgers.</div>`:""}
+    <div class="sum" style="font-weight:600"><span>Total</span><span>+${esc(fmt(dr))} · −${esc(fmt(cr))}</span></div>
+    ${Math.abs(diff)>0.004?`<div class="anote" style="border:0">The + and − totals differ by ${esc(fmt(diff))}: usually the difference in opening balances, or closing stock that is not in the ledgers.</div>`:""}
   </div>`;
 }
 function openLedger(i, n){
@@ -943,21 +943,21 @@ function thread(it, entry, ei){
 function changeLine(f){
   if(!f.before_lines||!f.after_lines) return "";
   const out=[]; f.before_lines.forEach((b,k)=>{ const a=f.after_lines[k]; if(a&&a.ledger!==b.ledger)
-    out.push(`<span class="from">${esc(b.ledger)}</span> → <span class="to">${esc(a.ledger)}</span> <span class="t">(${esc(fmt(b.debit||b.credit))} ${b.debit?"Dr":"Cr"})</span>`); });
+    out.push(`<span class="from">${esc(b.ledger)}</span> → <span class="to">${esc(a.ledger)}</span> <span class="t">(${b.debit?"+":"−"}${esc(fmt(b.debit||b.credit))})</span>`); });
   return out.length?`<div class="chg">${out.join("<br>")}</div>`:"";
 }
 const verdictPill = f => f.verdict==="pass"?`<span class="pill p-green">${I.checkS} Checked: OK to post</span>`
   : f.verdict==="warn"?`<span class="pill p-amber">Checked: OK — review</span>`
   : f.verdict==="fail"?`<span class="pill" style="background:var(--red-bg);color:var(--red)">Blocked</span>` : "";
-// new vouchers to enter (action "add"): each with its Dr / Cr lines
+// new vouchers to enter (action "add"): each with its + / − lines
 function newVouchers(f){
   if(f.action!=="add"||!Array.isArray(f.after_lines)||!f.after_lines.length||!f.after_lines[0].lines) return "";
   return f.after_lines.map(v=>`<div class="nv"><div class="nvh">Enter: ${esc(v.type)} · ${esc(dmy(v.date))}</div>
-    ${v.lines.map(l=>`<div class="nvl"><span>${esc(l.ledger)}</span><b>${esc(fmt(l.debit||l.credit))} ${l.debit?"Dr":"Cr"}</b></div>`).join("")}
+    ${v.lines.map(l=>`<div class="nvl"><span>${esc(l.ledger)}</span><b>${l.debit?"+":"−"}${esc(fmt(l.debit||l.credit))}</b></div>`).join("")}
     ${v.narration?`<div class="nvn">${esc(v.narration)}</div>`:""}</div>`).join("");
 }
 const vouchersText = f => (f.action==="add"&&Array.isArray(f.after_lines)&&f.after_lines[0]&&f.after_lines[0].lines)
-  ? "\n"+f.after_lines.map(v=>`${v.type} ${dmy(v.date)}: `+v.lines.map(l=>`${l.ledger} ${fmt(l.debit||l.credit)} ${l.debit?"Dr":"Cr"}`).join("; ")).join("\n") : "";
+  ? "\n"+f.after_lines.map(v=>`${v.type} ${dmy(v.date)}: `+v.lines.map(l=>`${l.ledger} ${l.debit?"+":"−"}${fmt(l.debit||l.credit)}`).join("; ")).join("\n") : "";
 function fixBox(f){
   if(!f) return "";
   if(f.sure) return `<div class="fix ok"><div class="fh">${I.check} Suggested fix ${verdictPill(f)}</div>
@@ -999,10 +999,9 @@ function itemView(idx){
         return `<div class="ent ${n?'has':''}">
           <div class="stl">
             <span class="sd">${dmy(e.date)}</span>
-            <span class="sp">${parts||"—"}</span>
-            <span class="sv">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
-            <span class="sa dr">${a<0?esc(fmt(a)):""}</span>
-            <span class="sa cr">${a>0?esc(fmt(a)):""}</span>
+            <span class="sp"><span class="lab">Voucher type:</span> ${esc(e.voucher_type)} · <span class="lab">No.</span> ${esc(e.voucher_number||"—")}
+              <br><span class="lab">${String(e.other_side||"").includes(", ")?"Ledgers:":"Ledger:"}</span> ${parts||"—"}</span>
+            <span class="sa ${a<0?"dr":"cr"}">${esc(drcr(a))}</span>
             <span class="sb">${esc(drcr(run))}</span>
           </div>
           ${e.narration ? `<div class="nar"><b>Narration</b>${esc(e.narration)}</div>`
@@ -1013,11 +1012,11 @@ function itemView(idx){
             <span class="acts">${entryActions(it,ei,key,f)}</span></div>
           ${open?thread(it,key,ei):""}</div>`; }).join("");
       return `${it.ledgers.length>1?`<div class="tbgh" style="border-top:1px solid var(--line)"><span>${esc(led)}</span><span>${esc(drcr(closing))}</span></div>`:""}
-        <div class="stl sth"><span>Date</span><span>Particulars</span><span>Vch Type · No.</span><span class="sa">Debit</span><span class="sa">Credit</span><span class="sb">Balance</span></div>
-        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Opening balance</b></span><span class="sv"></span><span class="sa"></span><span class="sa"></span><span class="sb"><b>${esc(drcr(opening))}</b></span></div>
+        <div class="stl sth"><span>Date</span><span>Details</span><span class="sa">Amount</span><span class="sb">Balance</span></div>
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Opening balance</b></span><span class="sa"></span><span class="sb"><b>${esc(drcr(opening))}</b></span></div>
         ${body}
-        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Total</b></span><span class="sv"></span><span class="sa dr"><b>${esc(fmt(dr))}</b></span><span class="sa cr"><b>${esc(fmt(cr))}</b></span><span class="sb"></span></div>
-        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Closing balance</b></span><span class="sv"></span><span class="sa"></span><span class="sa"></span><span class="sb"><b>${esc(drcr(closing))}</b></span></div>
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Total</b></span><span class="sa"><b class="dr">+${esc(fmt(dr))}</b> · <b class="cr">−${esc(fmt(cr))}</b></span><span class="sb"></span></div>
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Closing balance</b></span><span class="sa"></span><span class="sb"><b>${esc(drcr(closing))}</b></span></div>
         ${rowsL.length>=1000?`<div class="anote" style="border:0">Showing the latest 1,000 entries; the opening balance shown is the balance just before them.</div>`:""}`;
     }).join("")
     : loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading entries from Tally…</div>`
@@ -1044,7 +1043,7 @@ function itemView(idx){
         ${thread(it,"",-1)}
       </div>
       <div class="panel up" style="animation-delay:80ms">
-        <div class="ph"><h3>All entries</h3><span class="hint">${ents.length?ents.length+" entries, as in Tally · tap a name to open that account":""}</span></div>
+        <div class="ph"><h3>All entries</h3><span class="hint">${ents.length?ents.length+" entries, as in Tally · <b>+</b> Debit · <b>−</b> Credit · tap a ledger name to open it":""}</span></div>
         ${list}
       </div>
     </div>`;
@@ -1068,9 +1067,9 @@ function rowAmt(x){
   if(!x.entry) return x.it.amount!=null?drcr(x.it.amount):"";
   const f=x.f||{}, led=x.it.ledgers[0];
   const b=(f.before_lines||[]).find((l,k)=>f.after_lines&&f.after_lines[k]&&f.after_lines[k].ledger!==l.ledger) || (f.before_lines||[]).find(l=>l.ledger===led);
-  if(b) return fmt(b.debit||b.credit)+(b.debit?" Dr":" Cr");
+  if(b) return (b.debit?"+":"−")+fmt(b.debit||b.credit);
   const e=stmtRows(x.it).find(r=>entryKey(r)===x.entry);
-  return e?fmt(e.amount)+(num(e.amount)<0?" Dr":" Cr"):"";
+  return e?drcr(e.amount):"";
 }
 function acctView(){
   const list=raisedRows();
@@ -1078,7 +1077,7 @@ function acctView(){
     const amt = rowAmt(x);
     return `<div class="acct" onclick="go({book:${bi},item:${x.it.idx}})">
       <div class="bk">${esc(x.it.book)} · ${esc(KINDS[x.it.kind].t)}</div>
-      <div class="row1"><b style="flex:1">${x.entry?`${esc(x.vt)} ${esc(x.vno)} · ${esc(dmy(x.date))}`:esc(x.it.label)}</b>${amt?`<span class="amt">${esc(amt)}</span>`:""}${statusPill(x.s)}</div>
+      <div class="row1"><b style="flex:1">${x.entry?`Voucher type: ${esc(x.vt)} · No. ${esc(x.vno)} · ${esc(dmy(x.date))}`:esc(x.it.label)}</b>${amt?`<span class="amt">${esc(amt)}</span>`:""}${statusPill(x.s)}</div>
       ${x.f?`<div class="last">${x.f.sure?"<b>Fix:</b> ":"<b>Question:</b> "}${esc(x.f.sure?x.f.suggestion:(x.f.question||""))}</div>${changeLine(x.f)}`:""}
       ${x.last?`<div class="last"><b>${esc(person(x.last.by))}:</b> ${esc(x.last.body.length>160?x.last.body.slice(0,160)+"…":x.last.body)} <span class="t">· ${esc(ago(x.last.at))}</span></div>`:""}
       <div class="last">Raised by ${esc(person(x.sh.by))} · ${esc(ago(x.sh.at))}</div>
