@@ -265,7 +265,12 @@
   .wa-row .last{font-size:13px;color:var(--muted);margin-top:3px}
   .wa-row .amt{margin-left:auto;font-weight:600;white-space:nowrap}
   .wa-done{color:var(--muted);font-size:13px}
-  .wa-act{min-width:96px;display:flex;justify-content:flex-end}
+  .wa-act{min-width:96px;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+  .wa-dec{display:flex;gap:6px}
+  .wa-dec .btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .wa-ok{background:var(--green);color:#fff;border-color:var(--green)}
+  .wa-no{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+  .wa-dec .btn:disabled{opacity:.6;cursor:wait}
   .wa-pill{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
   .wa-no{min-width:110px;font-variant-numeric:tabular-nums}
   .wa-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 18px 10px}
@@ -1061,6 +1066,7 @@ async function loadWA(quiet){
   if(!quiet){ WA.loading=true; if(view&&view.wa) render(); }
   try{ WA.d = await rpc("ask_wa",{question:"overview",params:{}}); WA.err=""; }
   catch(e){ WA.err=e.message; }
+  try{ WA.ap = WA.d ? await rpc("ask_wa",{question:"approvals",params:{}}) : null; }catch(e){ WA.ap=null; }
   WA.loading=false;
   if(view&&view.wa&&WA.d&&WA.d.can_see_chats&&WA.chats==null) loadChats();
   // re-draw the page the person is on (the WhatsApp button and tab appear once the first load says they may see it)
@@ -1082,6 +1088,21 @@ async function openFile(bucket, path){
     if(!r.ok||!j.url) throw new Error(j.error||"Could not open the file.");
     if(w) w.location=j.url; else location.href=j.url;
   }catch(e){ if(w) w.close(); toast(e.message); }
+}
+// approve / reject a waiting bill: the database checks this person may; the bot then sends the PDF and tells the raiser on WhatsApp
+async function waDecide(id, decision){
+  if(WA.deciding) return;
+  let reason="";
+  if(decision==="reject"){ reason=(prompt("Reason for rejecting bill #"+id+"? (the person who raised it will see this)")||"").trim(); if(!reason) return; }
+  else if(!confirm("Approve bill #"+id+"? It gets the next bill number and the PDF goes to the person who raised it.")) return;
+  WA.deciding=id; render();
+  const call=()=>fetch(BASE+"/functions/v1/whatsapp?decide=1",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({bill_id:id,decision,reason})});
+  try{ let r=await call(); if(r.status===401 && await renew()) r=await call();
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok) throw new Error(j.error||"Could not "+decision+" the bill.");
+    toast(decision==="approve"?"Approved ✅ "+((j.bill&&j.bill.bill_number)||""):"Rejected — the person has been told");
+  }catch(e){ toast(e.message); }
+  WA.deciding=null; await loadWA(true);
 }
 function copyWA(i){ const t=WA.copy[i]; if(!t) return; navigator.clipboard.writeText(t).then(()=>toast("Copied — paste into Tally"),()=>toast("Could not copy")); }
 const waAge = d => { if(!d) return ""; const m=Math.round((Date.now()-new Date(d))/60000); return m<60?m+" min":m<1440?Math.floor(m/60)+" h "+(m%60)+" m":Math.floor(m/1440)+" days"; };
@@ -1137,7 +1158,7 @@ function whatsappView(){
   const top=`<div class="hero"><div class="in"><div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
       ${DATA&&DATA.power==="super_admin"?`<button class="ghost-w" onclick="openWAA()">${I.party} People &amp; schedules</button>`:""}</div>
     <div class="greet" style="margin-top:20px">WhatsApp bot</div><div class="h1">Bills, approvals and GST</div>
-    <div class="sub">${syncLine()}<span>View only — approvals happen on WhatsApp</span></div></div></div>`;
+    <div class="sub">${syncLine()}<span>${WA.ap&&WA.ap.can_approve?"You can approve bills here or on WhatsApp":"View only — approvals happen on WhatsApp"}</span></div></div></div>`;
   if(WA.loading&&!WA.d) return top+`<div class="wrap"><div class="panel"><div class="empty"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading…</div></div></div>`;
   if(WA.err) return top+`<div class="wrap"><div class="panel"><div class="empty" style="color:var(--red)">${esc(WA.err)}</div></div></div>`;
   const D=WA.d||{}, T=D.tiles||{}, today=D.today||"";
@@ -1153,10 +1174,14 @@ function whatsappView(){
   const todo=`<div class="panel up" style="animation-delay:60ms"><div class="ph"><h3>To do in Tally</h3><span class="hint">Also shown in the Accountant tab</span></div>
     ${(D.todo||[]).length?waTodoRows(D.todo):`<div class="empty">${I.party} Nothing to do in Tally.</div>`}</div>`;
   const wk={bill:"Bill",income_ledger:"New ledger",cancel_bill:"Cancel"};
+  const AP=WA.ap||{}, notif=AP.notified||{};
   const waiting=`<div class="panel up" style="animation-delay:80ms"><div class="ph"><h3>Waiting for the accountant</h3></div>
-    ${(D.waiting||[]).length?(D.waiting).map(w=>`<div class="wa-row"><div style="flex:1"><div class="row1">${waPill((wk[w.kind]||w.kind)+" #"+w.id,"var(--blue)","var(--blue-bg)")}<b>${esc(w.title||"")}</b><span class="bk">${esc(waBook(w.book))}</span>${w.total!=null?`<span class="amt">${fmt(w.total)}</span>`:""}</div>
-      <div class="last">Asked by ${esc(person(w.asked_by))}${w.reminders?` · reminded ${w.reminders} times`:""}</div></div>
-      ${waPill(waAge(w.since), waLate(w.since)?"var(--red)":"var(--amber)", waLate(w.since)?"var(--red-bg)":"var(--amber-bg)")}</div>`).join("")
+    ${(D.waiting||[]).length?(D.waiting).map(w=>{ const isBill=w.kind==="bill", missed=isBill&&notif[w.id]===false, busyB=WA.deciding===w.id;
+      const acts=isBill&&AP.can_approve?`<div class="wa-dec"><button class="btn wa-ok" ${busyB?"disabled":""} onclick="waDecide(${w.id},'approve')">${busyB?"Working…":I.check+" Approve"}</button><button class="btn wa-no" ${busyB?"disabled":""} onclick="waDecide(${w.id},'reject')">Reject</button></div>`:"";
+      return `<div class="wa-row"><div style="flex:1;min-width:0"><div class="row1">${waPill((wk[w.kind]||w.kind)+" #"+w.id,"var(--blue)","var(--blue-bg)")}<b>${esc(w.title||"")}</b><span class="bk">${esc(waBook(w.book))}</span>${w.total!=null?`<span class="amt">${fmt(w.total)}</span>`:""}</div>
+      <div class="last">Asked by ${esc(person(w.asked_by))}${w.reminders?` · reminded ${w.reminders} times`:""}</div>
+      ${missed?`<div class="last" style="color:var(--red)">⚠ Not delivered on WhatsApp (approver hasn't messaged the bot in 24 h) — approve here, or they'll see it when they next message.</div>`:""}</div>
+      <div class="wa-act">${waPill(waAge(w.since), waLate(w.since)?"var(--red)":"var(--amber)", waLate(w.since)?"var(--red-bg)":"var(--amber-bg)")}${acts}</div></div>`; }).join("")
       :`<div class="empty">${I.party} Nothing waiting.</div>`}</div>`;
   const books=[...new Set((D.bills||[]).map(b=>b.book))];
   const bl=(D.bills||[]).filter(b=>(WA.status==="all"||b.status===WA.status)&&(WA.book==="all"||b.book===WA.book));
