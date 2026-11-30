@@ -823,7 +823,7 @@ function bookView(i){
       </div>`}
     </div>`;
 }
-// ---- Trial balance: every ledger, grouped like Tally, marked correct / to review / with Sayan ----
+// ---- Trial balance: every ledger, grouped like Tally, marked correct / to review / with account person ----
 let TBF = {q:"", show:"all", zero:false};
 const PRIMARY = ["Capital Account","Reserves & Surplus","Loans (Liability)","Secured Loans","Unsecured Loans","Current Liabilities","Duties & Taxes",
   "Sundry Creditors","Provisions","Suspense A/c","Fixed Assets","Investments","Current Assets","Bank Accounts","Cash-in-Hand","Deposits (Asset)",
@@ -835,7 +835,7 @@ function tbMark(b, r){
   const keys=[flag&&flag.key, b.name+"||change|"+r.ledger].filter(Boolean);
   let sent=null;
   for(const k in SHARED){ if(keys.some(x=>k===x||k.startsWith(x+"#")) && ["raised","done"].includes(SHARED[k].status)){ sent=SHARED[k]; break; } }
-  if(sent) return {m:"blue", t:(sent.status==="done"?"Done in Tally":"Sent to Sayan")+" · "+person(sent.by), it:flag};
+  if(sent) return {m:"blue", t:(sent.status==="done"?"Done in Tally":"Sent to account person")+" · "+person(sent.by), it:flag};
   if(flag && stOf(flag)!=="fine") return {m:"amber", t:"To review", it:flag};
   return {m:"green", t:flag?"Marked fine":"", it:flag};
 }
@@ -865,7 +865,7 @@ function tbPanel(b, i){
   const diff=Math.round((cr-dr)*100)/100;
   const chip=(v,label)=>`<button class="chip ${TBF.show===v?"on":""}" onclick="TBF.show='${v}';render()">${label}</button>`;
   return `<div class="panel up">
-    <div class="tbc"><div class="tbk green"><b>${ok}</b>correct</div><div class="tbk amber"><b>${bad}</b>to review</div><div class="tbk blue"><b>${sent}</b>with Sayan</div></div>
+    <div class="tbc"><div class="tbk green"><b>${ok}</b>correct</div><div class="tbk amber"><b>${bad}</b>to review</div><div class="tbk blue"><b>${sent}</b>with account person</div></div>
     <div class="filters" style="border-top:1px solid var(--line)">
       <input class="tbq" placeholder="Search ledger or group" value="${esc(TBF.q)}" oninput="TBF.q=this.value;document.getElementById('tblist').innerHTML=tbList(DATA.books[${i}],${i})">
       <div class="fg">${chip("all","All")}${chip("ok","✓ Correct")}${chip("bad","● Not correct")}</div>
@@ -884,7 +884,7 @@ function openLedger(i, n){
 function actions(i){
   const s=stOf(i);
   if(i.kind==="change" && s==="new") return rmsOf(i,"").length
-    ? `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise to Sayan</button>`
+    ? `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise to account person</button>`
     : `<span class="hint2">Write what to change in Remarks, then raise</span>`;
   if(s==="new") return `<button class="btn pri" onclick="event.stopPropagation();setStatus(${i.idx},'raised')">Raise</button><button class="btn" onclick="event.stopPropagation();setStatus(${i.idx},'fine')">It's fine</button>`;
   if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="event.stopPropagation();setStatus(${i.idx},'done')">Done in Tally</button><button class="link" onclick="event.stopPropagation();setStatus(${i.idx},'new')">Undo</button>`;
@@ -893,13 +893,13 @@ function actions(i){
 // one plain status line for a list row
 function rowStatus(i){
   const s=stOf(i), sh=SHARED[i.key], fc=fixCounts(i), n=rmCount(i), out=[];
-  if(s==="raised") out.push(`<span class="d blue">Sent to Sayan · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>`);
+  if(s==="raised") out.push(`<span class="d blue">Sent to account person · ${esc(person(sh.by))} · ${esc(ago(sh.at))}</span>`);
   else if(s==="done") out.push(`<span class="d teal">Done in Tally · ${esc(person(sh.by))}</span>`);
   else if(s==="fine") out.push(`<span class="d green">Marked fine · ${esc(person(sh.by))}</span>`);
   else {
     if(fc.ready) out.push(`<span class="d green">${fc.ready} fix${fc.ready>1?"es":""} ready</span>`);
     if(fc.ask) out.push(`<span class="d amber">${fc.ask>1?fc.ask+" need your answer":"Needs your answer"}</span>`);
-    if(fc.sent) out.push(`<span class="d blue">${fc.sent} sent to Sayan</span>`);
+    if(fc.sent) out.push(`<span class="d blue">${fc.sent} sent to account person</span>`);
     if(!out.length) out.push(`<span class="d grey">To review</span>`);
   }
   if(n) out.push(`<span class="d none">${n} remark${n>1?"s":""}</span>`);
@@ -950,11 +950,11 @@ function entryActions(it, ei, entry, f){
   const s=stE(it,entry), hasAnswer=rmsOf(it,entry).length>0;
   if(s==="raised") return `${statusPill(s)}<button class="btn ok" onclick="setStatusE(${it.idx},${ei},'done')">Done in Tally</button><button class="link" onclick="setStatusE(${it.idx},${ei},'new')">Undo</button>`;
   if(s==="done"||s==="fine") return `${statusPill(s)}<button class="link" onclick="setStatusE(${it.idx},${ei},'new')">Undo</button>`;
-  if(f && f.sure && f.verdict!=="fail") return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
-  if(f && !f.sure) return hasAnswer ? `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`
+  if(f && f.sure && f.verdict!=="fail") return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to account person</button>`;
+  if(f && !f.sure) return hasAnswer ? `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to account person</button>`
                                     : `<span class="hint2">Answer below, then raise</span>`;
   if(!hasAnswer) return `<span class="hint2">Write what to change, then raise</span>`;
-  return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to Sayan</button>`;
+  return `<button class="btn pri" onclick="setStatusE(${it.idx},${ei},'raised')">Raise to account person</button>`;
 }
 function itemView(idx){
   const it=ITEMS[idx], bi=DATA.books.findIndex(b=>b.name===it.book), K=KINDS[it.kind];
@@ -995,7 +995,7 @@ function itemView(idx){
         ${itemFix?`<div style="padding:0 18px 14px">${fixBox(itemFix)}</div>`:""}
         ${it.sibling!=null?(()=>{const w=ITEMS[it.sibling];return `<div class="sib"><div class="sibh"><b>Ledger group</b><span>Under: ${esc(w.group)} — should be under Suspense A/c</span></div>
           ${fixBox(fixOf(w,""))}<div class="acts" style="margin-top:8px;justify-content:flex-end">${actions(w)}</div></div>`;})():""}
-        <div class="ph" style="border-top:1px solid var(--line)"><h3>Remarks</h3><span class="hint">Everyone with access sees these · Sayan acts on them in Tally</span></div>
+        <div class="ph" style="border-top:1px solid var(--line)"><h3>Remarks</h3><span class="hint">Everyone with access sees these · the account person acts on them in Tally</span></div>
         ${thread(it,"",-1)}
       </div>
       <div class="panel up" style="animation-delay:80ms">
@@ -1008,7 +1008,7 @@ function itemView(idx){
 function toggleEntry(idx,ei){ const it=ITEMS[idx], key=entryKey(stmtRows(it)[ei]), k=it.key+"#"+key, f=fixOf(it,key);
   const cur = OPEN[k] ?? (f && !f.sure && stE(it,key)==="new"); OPEN[k]=!cur; render(); }
 
-// ---- Sayan's list: everything raised (whole items and single entries) ----
+// ---- The account person's list: everything raised (whole items and single entries) ----
 function raisedRows(){
   const out=[];
   for(const k in SHARED){ const s=SHARED[k].status; if(s!=="raised"&&s!=="done") continue;
@@ -1043,7 +1043,7 @@ function acctView(){
   return `<div class="hero"><div class="in">
       <div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button>
         <button class="ghost-w" onclick="downloadExcel()">${I.copy} Download Excel</button></div>
-      <div class="greet" style="margin-top:20px">For Sayan</div>
+      <div class="greet" style="margin-top:20px">For the account person</div>
       <div class="h1">Accountant list</div>
       <div class="sub">${syncLine()}<span>${raised} to fix in Tally</span><span>${done} done, waiting for sync</span></div>
     </div></div>
@@ -1561,7 +1561,7 @@ function healthBook(b){
   const ITEMLINE = (c,i) => {
     const bal=i.balance!=null?drcr(i.balance):"";
     let extra="";
-    if(c.key==="parties") extra=({new:"not reviewed",raised:"sent to Sayan",done:"done in Tally",fine:"marked fine"})[i.review]||"";
+    if(c.key==="parties") extra=({new:"not reviewed",raised:"sent to account person",done:"done in Tally",fine:"marked fine"})[i.review]||"";
     if(c.key==="cash") extra="on "+dmy(i.date);
     if(c.key==="bank"||c.key==="card") extra=i.matched===true?"statement matches":i.matched===false?("statement "+drcr(i.statement)+" — difference"):"statement not checked yet";
     const it=ITEMS.find(x=>x.book===b.book&&x.ledgers&&x.ledgers[0]===i.ledger&&(c.key!=="parties"||x.kind===i.kind)&&(c.key!=="suspense"||x.kind==="suspense"));
@@ -1588,7 +1588,7 @@ function healthBook(b){
     <div class="wrap">
       <div class="panel up">${checks||`<div class="empty" style="color:var(--muted)">${esc(b.note||"Nothing to check")}</div>`}</div>
       ${b.status==="na"?"":`<div class="panel up" style="animation-delay:80ms">
-        <div class="ph"><h3>Sign-off</h3><span class="hint">Sayan marks the month checked · Ajay approves</span></div>
+        <div class="ph"><h3>Sign-off</h3><span class="hint">The account person marks the month checked · Ajay approves</span></div>
         <div class="thread">${hist||`<div class="hint2" style="padding:4px 0">Not signed off yet.</div>`}
           ${btns?`<div class="rmform"><textarea id="hnote" rows="1" maxlength="500" placeholder="Note (optional)"></textarea>${btns}</div>`:""}</div></div>`}
     </div>`;
@@ -1616,7 +1616,7 @@ function downloadExcel(){
       person(x.sh.by), new Date(x.sh.at).toLocaleDateString("en-GB"), rms]; });
   const blob=xlsx("Corrections", [head, ...rows], [26,11,10,9,24,22,13,40,60,12,11,11,50]);
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-  a.download="Corrections_for_Sayan_"+new Date().toISOString().slice(0,10)+".xlsx"; document.body.appendChild(a); a.click();
+  a.download="Corrections_for_account_person_"+new Date().toISOString().slice(0,10)+".xlsx"; document.body.appendChild(a); a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
 }
 function xlsx(sheetName, rows, widths){
