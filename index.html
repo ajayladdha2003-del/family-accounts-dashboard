@@ -1231,9 +1231,9 @@ function whatsappView(){
 
 // ---- WhatsApp admin (super-admins): people, roles, notes for the bot, scheduled messages ----
 let WAA = {people:null, err:"", sel:null, f:null, add:null, s:null, msg:"", busy:false, chats:null};
-const WA_ROLES = {super_admin:"Super admin", admin:"Admin (accountant)", executive:"Executive (sales)"};
-const WA_ROLE_PILL = {super_admin:["Super admin","var(--violet)","var(--violet-bg)"], admin:["Admin","var(--blue)","var(--blue-bg)"], executive:["Executive","var(--green)","var(--green-bg)"]};
-const waAreas = r => r==="executive" ? ["sales","reports"] : ["balsheet","bank","expenses","income","investments","ledgers","loans","pnl","purchases","reports","salary","sales","stock","suspense","tax"];
+const WA_ROLES = {super_admin:"Super admin", admin:"Admin (accountant)", executive:"Executive (sales)", operator:"Accounts Operator"};
+const WA_ROLE_PILL = {super_admin:["Super admin","var(--violet)","var(--violet-bg)"], admin:["Admin","var(--blue)","var(--blue-bg)"], executive:["Executive","var(--green)","var(--green-bg)"], operator:["Accounts Operator","var(--amber)","var(--amber-bg)"]};
+// the operator is created with one area (the login form needs one) and admin_save then removes all Tally areas ["balsheet","bank","expenses","income","investments","ledgers","loans","pnl","purchases","reports","salary","sales","stock","suspense","tax"];
 const waBooksAll = () => (DATA&&DATA.books||[]).map(b=>b.name);
 const waNewSched = () => ({kind:"ask_document", title:"", message:"", freq:"days", every_days:15, month_day:1, at_time:"10:00", start_date:""});
 async function loadWAA(){
@@ -1281,7 +1281,7 @@ async function waCreate(){
     // 1) the login, made by the existing 'people' function (the database checks every step as you)
     const r=await fetch(BASE+"/functions/v1/people",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},
       body:JSON.stringify({action:"add",details:{short_name:a.short_name,name:a.name.trim(),power:a.role==="super_admin"?"super_admin":"member",
-        job_role:a.role==="admin"?"Accountant":a.role==="executive"?"Sales":"",books:a.role==="super_admin"?[]:a.books,areas:waAreas(a.role)}})});
+        job_role:a.role==="admin"?"Accountant":a.role==="executive"?"Sales":a.role==="operator"?"Accounts Operator":"",books:a.role==="super_admin"?[]:a.books,areas:waAreas(a.role)}})});
     const j=await r.json().catch(()=>({}));
     if(!j.ok) throw new Error(j.error||"The person could not be added.");
     // 2) WhatsApp number, role and notes
@@ -1310,7 +1310,7 @@ const waIsBilling = b => /^(AIKIGAI|DEGREE2DESTINY)/i.test(b||"");
 const BOT_NUMBER = "919330157903", BOT_LINK = "https://wa.me/"+BOT_NUMBER+"?text=Hi";
 function waInviteText(p){
   const first=String(p.name||"").trim().split(/\s+/)[0]||"there", bills=(p.books||[]).filter(waIsBilling).map(waShort);
-  const what = p.role==="executive" ? `You can ask about customer payments${bills.length?` and raise ${bills.join(" and ")} bills`:""}.`
+  const what = p.role==="operator" ? "Send bank statements, card statements and bills here; the monthly mapping file comes back to you." : p.role==="executive" ? `You can ask about customer payments${bills.length?` and raise ${bills.join(" and ")} bills`:""}.`
     : p.role==="admin" ? "You can ask about the accounts, approve bills and answer requests." : "You can ask about all the books and approve bills.";
   return `Hi ${titleCase(first.toLowerCase())}, you can now use our accounts assistant on WhatsApp.\nTap to start: ${BOT_LINK}\nSave the number +91 93301 57903 (AIos). ${what}`;
 }
@@ -1352,7 +1352,7 @@ function waBookTicks(obj, role){
     + (other.length?`<div class="waa-l">Other companies <span class="last">(questions only)</span></div><div class="waa-chips">${other.map(chip).join("")}</div>`:"");
 }
 function waRoleSel(obj, v){ return `<select class="wa-sel tbq" onchange="waSet('${obj}','role',this.value);render()">${Object.entries(WA_ROLES).map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("")}</select>
-  <div class="last">${v==="executive"?"Customers, their payments and bills only. Raises bills; sees own bills.":v==="admin"?"Everything in the ticked companies. Approves bills and answers requests.":"Everything, every company. No daily limit."} The role sets their dashboard access too.</div>`; }
+  <div class="last">${v==="operator"?"Uploads bank / card statements and bills for the ticked companies and gets the monthly mapping file. No Tally data, no bills, no dashboard.":v==="executive"?"Customers, their payments and bills only. Raises bills; sees own bills.":v==="admin"?"Everything in the ticked companies. Approves bills and answers requests.":"Everything, every company. No daily limit."} The role sets their dashboard access too.</div>`; }
 function waAdminView(){
   const top=`<div class="hero"><div class="in"><div class="topbar"><button class="back" onclick="go({wa:true})" aria-label="Back">${I.back}</button>
       <button class="ghost-w" onclick="waStartAdd()">${I.party} Add person</button></div>
@@ -1376,7 +1376,7 @@ function waAdminView(){
       <div class="waa-g2"><label>WhatsApp number<input class="tbq" value="${esc(a.phone)}" placeholder="98300 12345" oninput="waSet('add','phone',this.value)"></label>
       <label>Role${waRoleSel("add",a.role)}</label></div>
       ${waBookTicks("add",a.role)}
-<label class="waa-chk"><input type="checkbox" ${a.can_upload?"checked":""} onchange="waSet('add','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— kept in the separate Accounts Uploads, checked against Tally; can ask for them back</span></label>
+${a.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${a.can_upload?"checked":""} onchange="waSet('add','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— kept in the separate Accounts Uploads, checked against Tally; can ask for them back</span></label>`}
       <label>Notes for the bot <span class="last">— optional; it follows these in every chat with this number</span><textarea oninput="waSet('add','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(a.notes)}</textarea></label>
       <div style="display:flex;gap:8px"><button class="btn pri" onclick="waCreate()" ${WAA.busy?"disabled":""}>Add person</button><button class="btn" onclick="WAA.add=null;render()">Cancel</button></div></div></div>`;
   } else if(WAA.sel && WAA.f){ const f=WAA.f, p=WAA.people.find(x=>x.short_name===WAA.sel)||{}, s=WAA.s||waNewSched();
@@ -1387,7 +1387,7 @@ function waAdminView(){
       <label>WhatsApp number<input class="tbq" value="${esc(f.phone)}" placeholder="98300 12345" oninput="waSet('f','phone',this.value)"></label></div>
       <label>Role${waRoleSel("f",f.role)}</label>
       ${waBookTicks("f",f.role)}
-<label class="waa-chk"><input type="checkbox" ${f.can_upload||f.role==="super_admin"?"checked":""} ${f.role==="super_admin"?"disabled":""} onchange="waSet('f','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— ${f.role==="super_admin"?"super admins always can":"kept in the separate Accounts Uploads, checked against Tally; can ask for them back"}</span></label>
+${f.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${f.can_upload||f.role==="super_admin"?"checked":""} ${f.role==="super_admin"?"disabled":""} onchange="waSet('f','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— ${f.role==="super_admin"?"super admins always can":"kept in the separate Accounts Uploads, checked against Tally; can ask for them back"}</span></label>`}
       <label>Notes for the bot <span class="last">— it follows these in every chat with this number; they can only make it stricter</span><textarea oninput="waSet('f','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(f.notes)}</textarea></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="waSave()" ${WAA.busy?"disabled":""}>Save</button>
         ${p.active?`<button class="btn" style="color:var(--red)" onclick="waActive(false)">Switch number off</button>`:`<button class="btn" onclick="waActive(true)">Switch back on</button>`}
