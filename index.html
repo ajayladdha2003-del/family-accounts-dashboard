@@ -241,6 +241,21 @@
   .waa-in{display:flex;flex-direction:row !important;align-items:center;gap:6px !important;font-size:12px;color:var(--muted);white-space:nowrap}
   .waa-in input{width:auto !important;flex:1;min-width:0}
   .waa-msg{background:var(--blue-bg);color:var(--blue);border-radius:8px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere}
+  .waa-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+  .waa-ibtn .btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .waa-ibtn .btn svg{display:inline-block;flex:none}
+  .waa-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+  .waa-chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;cursor:pointer}
+  .waa-chip:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+  .waa-chip.on{background:color-mix(in srgb,var(--brand) 16%,transparent);border-color:color-mix(in srgb,var(--brand) 55%,transparent);color:var(--ink);font-weight:600}
+  .waa-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+  .waa-one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .waa-invite{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--green) 5%,transparent)}
+  .waa-invite.fresh{border:2px solid color-mix(in srgb,var(--green) 55%,transparent)}
+  .waa-ih{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink);margin-bottom:8px}
+  .waa-itext{white-space:pre-line;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.55;font-size:13px;color:var(--ink);overflow-wrap:anywhere;user-select:all}
+  .waa-ibtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  @media (max-width:640px){ .waa-g2{grid-template-columns:minmax(0,1fr)} }
   @media (max-width:820px){ .waa-grid2{grid-template-columns:minmax(0,1fr)} }
   .wa-note{font-size:12px;color:var(--muted);padding:10px 18px;border-top:1px solid var(--line)}
   .wa-sel,.wa-chips input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px}
@@ -1204,11 +1219,12 @@ async function loadWAA(){
 function openWAA(){ go({waadmin:true}); loadWAA(); }
 function waPick(sn, quiet){
   const p=(WAA.people||[]).find(x=>x.short_name===sn); if(!p) return;
-  WAA.sel=sn; WAA.add=null; WAA.msg=""; WAA.chats=null; WAA.s=waNewSched();
+  if(!quiet){ WAA.justAdded=null; WAA.msg=""; }
+  WAA.sel=sn; WAA.add=null; WAA.chats=null; WAA.s=WAA.s&&quiet?WAA.s:waNewSched();
   WAA.f={name:p.name||"", phone:p.phone?waPhone(p.phone):"", role:p.role, books:[...(p.books||[])], notes:p.notes||""};
   if(!quiet) render();
 }
-function waStartAdd(){ WAA.sel=null; WAA.f=null; WAA.msg=""; WAA.add={name:"", short_name:"", phone:"", role:"executive", books:[], notes:""}; render(); }
+function waStartAdd(){ WAA.sel=null; WAA.f=null; WAA.msg=""; WAA.justAdded=null; WAA.add={name:"", short_name:"", phone:"", role:"executive", books:[], notes:""}; render(); }
 // typing is kept in state, so the 30-second refresh never loses it
 function waSet(obj, k, v){ const o=WAA[obj]; if(!o) return; o[k]=v;
   if(obj==="add" && k==="name" && !o._shortTouched){ o.short_name=String(v).toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^[0-9]+/,"").slice(0,24); }
@@ -1243,8 +1259,8 @@ async function waCreate(){
     if(!j.ok) throw new Error(j.error||"The person could not be added.");
     // 2) WhatsApp number, role and notes
     await rpc("ask_wa",{question:"admin_save",params:{short_name:a.short_name,name:a.name.trim(),phone:a.phone,role:a.role,books:a.role==="super_admin"?[]:a.books,notes:a.notes}});
-    WAA.add=null; await loadWAA(); waPick(a.short_name, true);
-    WAA.msg=`Added. The bot answers ${a.phone} from now on.`+(j.password?` Dashboard login (only if they need it): ${a.short_name} / ${j.password} — shown once.`:"");
+    WAA.add=null; await loadWAA(); waPick(a.short_name, true); WAA.justAdded=a.short_name;
+    WAA.msg=`The bot answers ${waPhone(a.phone)} from now on.`+(j.password?` Dashboard login, only if they ever need it: ${a.short_name} / ${j.password} (shown once).`:"");
   }catch(e){ WAA.msg="Not added: "+e.message; }
   WAA.busy=false; render();
 }
@@ -1259,6 +1275,33 @@ async function waSched(extra){
   WAA.busy=false; render();
 }
 async function waChats(phone){ try{ WAA.chats=await rpc("ask_wa",{question:"chats",params:{days:30,phone}}); }catch(e){ WAA.chats=[]; toast(e.message); } render(); }
+// short company names for chips and lists: "AJAY KUMAR LADDHA HUF" → "Ajay HUF", "MRIDULA LADDHA 25-26 - (from 1-Apr-26)" → "Mridula"
+const waShort = b => { const s=String(b||""); if(/^AIKIGAI/i.test(s)) return "Aikigai"; if(/^DEGREE2DESTINY/i.test(s)) return "D2D";
+  const t=s.replace(/\s*-\s*\(from[^)]*\)/i,"").replace(/\b\d{2}-\d{2}\b/g,"").replace(/\b(LADDHA|KUMAR|SOLUTIONS|EDTECH|LLP)\b/gi,"").replace(/\s+/g," ").trim();
+  return titleCase(t.toLowerCase()).replace(/\bHuf\b/,"HUF").replace(/\bE-biz\b/i,"E-Biz"); };
+const waIsBilling = b => /^(AIKIGAI|DEGREE2DESTINY)/i.test(b||"");
+const BOT_NUMBER = "919330157903", BOT_LINK = "https://wa.me/"+BOT_NUMBER+"?text=Hi";
+function waInviteText(p){
+  const first=String(p.name||"").trim().split(/\s+/)[0]||"there", bills=(p.books||[]).filter(waIsBilling).map(waShort);
+  const what = p.role==="executive" ? `You can ask about customer payments${bills.length?` and raise ${bills.join(" and ")} bills`:""}.`
+    : p.role==="admin" ? "You can ask about the accounts, approve bills and answer requests." : "You can ask about all the books and approve bills.";
+  return `Hi ${titleCase(first.toLowerCase())}, you can now use our accounts assistant on WhatsApp.\nTap to start: ${BOT_LINK}\nSave the number +91 93301 57903 (AIos). ${what}`;
+}
+function waCopy(t, ok){ navigator.clipboard.writeText(t).then(()=>toast(ok||"Copied"),()=>toast("Could not copy — select and copy it by hand")); }
+function waSendInvite(p){ const d=String(p.phone||"").replace(/\D/g,"").slice(-10); if(d.length<10) return toast("No WhatsApp number");
+  window.open("https://wa.me/91"+d+"?text="+encodeURIComponent(waInviteText(p)),"_blank"); }
+function waInviteCard(p, fresh){
+  if(!p||!p.phone) return "";
+  const i=WAA.inv=(WAA.inv||[]); i.length=0; i.push(p);
+  return `<div class="waa-invite ${fresh?"fresh":""}">
+    <div class="waa-ih">${fresh?`${I.check} ${esc(titleCase(String(p.name).toLowerCase()))} is added — send this`:"Invite link"}</div>
+    <div class="waa-itext">${esc(waInviteText(p))}</div>
+    <div class="waa-ibtn"><button class="btn" onclick="waCopy(waInviteText(WAA.inv[0]),'Invite copied')">${I.copy} Copy message</button>
+      <button class="btn" onclick="waCopy(BOT_LINK,'Link copied')">${I.copy} Copy link only</button>
+      <button class="btn pri" onclick="waSendInvite(WAA.inv[0])">${I.wa} Send on WhatsApp to ${esc(waPhone(p.phone))}</button></div>
+  </div>`;
+}
+const waInitials = n => { const w=String(n||"?").trim().split(/\s+/); return ((w[0]||"?")[0]+((w[1]||"")[0]||"")).toUpperCase(); };
 const waPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length>=10 ? "+91 "+d.slice(-10,-5)+" "+d.slice(-5) : (p||""); };
 const waWhen = d => d ? new Date(d).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}) : "—";
 function waSchedRow(s){
@@ -1273,10 +1316,13 @@ function waSchedRow(s){
     <div style="margin-top:6px"><button class="btn" onclick="waSched({short_name:'${esc(WAA.sel)}',id:${s.id},active:${!s.active}})">${s.active?"Pause":"Resume"}</button></div></div>`;
 }
 function waBookTicks(obj, role){
-  if(role==="super_admin") return `<div class="last">Super admins see every company.</div>`;
-  const o=WAA[obj];
-  return waBooksAll().map((b,i)=>`<label class="waa-ck"><input type="checkbox" ${o.books.includes(b)?"checked":""} onchange="waTick('${obj}',waBooksAll()[${i}],this.checked)"> ${esc(waBook(b))}</label>`).join("")
-    + `<div class="last">Bills can be raised only from Aikigai and D2D; the other companies are for questions.</div>`;
+  if(role==="super_admin") return `<div class="waa-l">Companies</div><div class="last">Super admins see every company.</div>`;
+  const o=WAA[obj], all=waBooksAll();
+  const chip=b=>{ const i=all.indexOf(b), on=o.books.includes(b);
+    return `<button type="button" class="waa-chip ${on?"on":""}" onclick="waTick('${obj}',waBooksAll()[${i}],${!on});render()" aria-pressed="${on}">${on?"✓ ":""}${esc(waShort(b))}</button>`; };
+  const bill=all.filter(waIsBilling), other=all.filter(b=>!waIsBilling(b));
+  return `<div class="waa-l">Billing companies</div><div class="waa-chips">${bill.map(chip).join("")}</div>`
+    + (other.length?`<div class="waa-l">Other companies <span class="last">(questions only)</span></div><div class="waa-chips">${other.map(chip).join("")}</div>`:"");
 }
 function waRoleSel(obj, v){ return `<select class="wa-sel tbq" onchange="waSet('${obj}','role',this.value);render()">${Object.entries(WA_ROLES).map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("")}</select>
   <div class="last">${v==="executive"?"Customers, their payments and bills only. Raises bills; sees own bills.":v==="admin"?"Everything in the ticked companies. Approves bills and answers requests.":"Everything, every company. No daily limit."} The role sets their dashboard access too.</div>`; }
@@ -1288,32 +1334,36 @@ function waAdminView(){
   if(WAA.people==null) return top+`<div class="wrap"><div class="panel"><div class="empty">Loading…</div></div></div>`;
   if(WAA.err) return top+`<div class="wrap"><div class="panel"><div class="empty" style="color:var(--red)">${esc(WAA.err)}</div></div></div>`;
   const list=`<div class="panel up waa-list"><div class="ph"><h3>People</h3><span class="hint">${WAA.people.length}</span></div>
-    ${WAA.people.map(p=>{ const r=WA_ROLE_PILL[p.role]||WA_ROLE_PILL.executive;
+    ${WAA.people.map(p=>{ const r=WA_ROLE_PILL[p.role]||WA_ROLE_PILL.executive, b=p.books||[];
+      const comp = p.role==="super_admin" ? "all companies" : b.length===0 ? "no company" : b.length<=2 ? b.map(waShort).join(", ") : b.length+" companies";
       return `<div class="wa-row waa-p ${WAA.sel===p.short_name?"on":""}" onclick="waPick('${esc(p.short_name)}')" style="${p.active?"":"opacity:.55"}">
-        <div style="flex:1;min-width:0"><b>${esc(p.name)}</b><div class="last">${esc(p.phone?waPhone(p.phone):"no WhatsApp number")} · ${p.role==="super_admin"?"all companies":esc((p.books||[]).map(waBook).join(", ")||"no company")}${p.last_message_at?" · last message "+esc(ago(p.last_message_at)):""}</div></div>
+        <div class="waa-av" style="color:${r[1]};background:${r[2]}">${esc(waInitials(p.name))}</div>
+        <div style="flex:1;min-width:0"><b>${esc(titleCase(String(p.name).toLowerCase()))}</b><div class="last waa-one">${esc(p.phone?waPhone(p.phone):"No number")} · ${esc(comp)}</div></div>
         ${p.active?waPill(r[0],r[1],r[2]):waPill("Off","var(--muted)","var(--line)")}</div>`;}).join("")}</div>`;
   let right="";
   const msg=WAA.msg?`<div class="waa-msg">${esc(WAA.msg)}</div>`:"";
   if(WAA.add){ const a=WAA.add;
     right=`<div class="panel up"><div class="ph"><h3>Add person</h3></div><div class="waa-form">${msg}
-      <label>Name<input class="tbq" value="${esc(a.name)}" oninput="waSet('add','name',this.value);document.getElementById('waa-short').value=WAA.add.short_name"></label>
-      <label>Short name (their login, if they ever use the dashboard)<input id="waa-short" class="tbq" value="${esc(a.short_name)}" oninput="waSet('add','short_name',this.value)"></label>
-      <label>WhatsApp number<input class="tbq" value="${esc(a.phone)}" placeholder="98300 12345" oninput="waSet('add','phone',this.value)"></label>
-      <label>Role${waRoleSel("add",a.role)}</label>
-      <div class="waa-l">Companies</div>${waBookTicks("add",a.role)}
+      <div class="waa-g2"><label>Name<input class="tbq" value="${esc(a.name)}" placeholder="Rama Barik" oninput="waSet('add','name',this.value);document.getElementById('waa-short').value=WAA.add.short_name"></label>
+      <label>Short name <span class="last">(login, if they ever use the dashboard)</span><input id="waa-short" class="tbq" value="${esc(a.short_name)}" oninput="waSet('add','short_name',this.value)"></label></div>
+      <div class="waa-g2"><label>WhatsApp number<input class="tbq" value="${esc(a.phone)}" placeholder="98300 12345" oninput="waSet('add','phone',this.value)"></label>
+      <label>Role${waRoleSel("add",a.role)}</label></div>
+      ${waBookTicks("add",a.role)}
       <label>Notes for the bot <span class="last">— optional; it follows these in every chat with this number</span><textarea oninput="waSet('add','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(a.notes)}</textarea></label>
       <div style="display:flex;gap:8px"><button class="btn pri" onclick="waCreate()" ${WAA.busy?"disabled":""}>Add person</button><button class="btn" onclick="WAA.add=null;render()">Cancel</button></div></div></div>`;
   } else if(WAA.sel && WAA.f){ const f=WAA.f, p=WAA.people.find(x=>x.short_name===WAA.sel)||{}, s=WAA.s||waNewSched();
     const chats = WAA.chats==null?"":`<div class="waa-l">Chat history · last 30 days</div>${WAA.chats.length?WAA.chats.map(m=>`<div class="wa-chat ${m.direction}"><div class="atime">${esc(waWhen(m.at))}</div><div><b>${m.direction==="in"?esc(person(m.name)):"Bot"}</b><div class="wa-msg">${esc(m.body)}</div></div></div>`).join(""):`<div class="last">No messages in the last 30 days.</div>`}`;
     right=`<div class="panel up"><div class="ph"><h3>${esc(p.name||"")}</h3>${p.active?waPill("Active","var(--green)","var(--green-bg)"):waPill("Switched off","var(--muted)","var(--line)")}</div><div class="waa-form">${msg}
-      <label>Name<input class="tbq" value="${esc(f.name)}" oninput="waSet('f','name',this.value)"></label>
-      <label>WhatsApp number<input class="tbq" value="${esc(f.phone)}" placeholder="98300 12345" oninput="waSet('f','phone',this.value)"></label>
+      ${WAA.justAdded===WAA.sel?waInviteCard(p,true):""}
+      <div class="waa-g2"><label>Name<input class="tbq" value="${esc(f.name)}" oninput="waSet('f','name',this.value)"></label>
+      <label>WhatsApp number<input class="tbq" value="${esc(f.phone)}" placeholder="98300 12345" oninput="waSet('f','phone',this.value)"></label></div>
       <label>Role${waRoleSel("f",f.role)}</label>
-      <div class="waa-l">Companies</div>${waBookTicks("f",f.role)}
+      ${waBookTicks("f",f.role)}
       <label>Notes for the bot <span class="last">— it follows these in every chat with this number; they can only make it stricter</span><textarea oninput="waSet('f','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(f.notes)}</textarea></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="waSave()" ${WAA.busy?"disabled":""}>Save</button>
         ${p.active?`<button class="btn" style="color:var(--red)" onclick="waActive(false)">Switch number off</button>`:`<button class="btn" onclick="waActive(true)">Switch back on</button>`}
         ${f.phone?`<button class="btn" style="margin-left:auto" onclick="waChats('${esc(f.phone)}')">Chat history</button>`:""}</div>
+      ${WAA.justAdded!==WAA.sel&&p.phone&&p.active?waInviteCard(p,false):""}
       <div class="waa-l">Scheduled messages</div>
       ${(p.schedules||[]).length?(p.schedules||[]).map(waSchedRow).join(""):`<div class="last">None yet.</div>`}
       <div class="waa-sched waa-new"><b>New schedule</b>
