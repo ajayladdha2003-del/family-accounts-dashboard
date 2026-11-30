@@ -1276,7 +1276,8 @@ function whatsappView(){
 let WAA = {people:null, err:"", sel:null, f:null, add:null, s:null, msg:"", busy:false, chats:null};
 const WA_ROLES = {super_admin:"Super admin", admin:"Admin (accountant)", executive:"Executive (sales)", operator:"Accounts Operator"};
 const WA_ROLE_PILL = {super_admin:["Super admin","var(--violet)","var(--violet-bg)"], admin:["Admin","var(--blue)","var(--blue-bg)"], executive:["Executive","var(--green)","var(--green-bg)"], operator:["Accounts Operator","var(--amber)","var(--amber-bg)"]};
-// the operator is created with one area (the login form needs one) and admin_save then removes all Tally areas ["balsheet","bank","expenses","income","investments","ledgers","loans","pnl","purchases","reports","salary","sales","stock","suspense","tax"];
+// the operator is created with one area (the login form needs one) and admin_save then removes all Tally areas
+const waAreas = r => r==="executive" ? ["sales","reports"] : r==="operator" ? ["reports"] : ["balsheet","bank","expenses","income","investments","ledgers","loans","pnl","purchases","reports","salary","sales","stock","suspense","tax"];
 const waBooksAll = () => (DATA&&DATA.books||[]).map(b=>b.name);
 const waNewSched = () => ({kind:"ask_document", title:"", message:"", freq:"days", every_days:15, month_day:1, at_time:"10:00", start_date:""});
 async function loadWAA(){
