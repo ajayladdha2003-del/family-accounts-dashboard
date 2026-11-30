@@ -309,6 +309,26 @@
   .chg .from{color:var(--red);text-decoration:line-through} .chg .to{color:var(--green)} .chg .t{color:var(--muted);font-weight:500}
   .eact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
   .hint2{font-size:12.5px;color:var(--muted)}
+  .stl{display:grid;grid-template-columns:84px minmax(0,1fr) 120px 100px 100px 120px;gap:10px;align-items:baseline;font-size:13.5px}
+  .stl .sa,.stl .sb{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .stl .sa.dr{color:var(--red)} .stl .sa.cr{color:var(--green)} .stl .sb{font-weight:650}
+  .stl .sd{color:var(--muted);font-variant-numeric:tabular-nums} .stl .sv{font-size:12.5px;color:var(--muted)}
+  .stl .sp{word-break:break-word}
+  .sth{padding:8px 18px;border-top:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:650;color:var(--muted)}
+  .sto{padding:9px 18px;border-top:1px solid var(--line)}
+  .ent .stl{margin-bottom:2px}
+  .plink{color:var(--brand);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--brand) 40%,transparent)}
+  @media (max-width:640px){
+    .stl{grid-template-columns:1fr auto;gap:2px 10px}
+    .sth{display:none}
+    .stl .sd{grid-column:1;grid-row:1} .stl .sv{grid-column:2;grid-row:1;text-align:right}
+    .stl .sp{grid-column:1 / -1;grid-row:2;font-size:14px;font-weight:600}
+    .stl .sa{grid-row:3} .stl .sb{grid-row:3}
+    .stl .sa:empty{display:none}
+    .stl .sa{grid-column:1;text-align:left} .stl .sa.dr::after{content:" Dr"} .stl .sa.cr::after{content:" Cr"}
+    .stl .sb{grid-column:2}
+    .sto .sp{grid-column:1;grid-row:1;font-size:13.5px} .sto .sb{grid-row:1} .sto .sa{grid-row:2} .sto .sd,.sto .sv{display:none}
+  }
   .btabs{display:flex;gap:8px;margin-top:16px}
   .btab{flex:1;font:inherit;font-size:14px;font-weight:600;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
   .btab.on{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -961,23 +981,48 @@ function itemView(idx){
   const ents=stmtRows(it);
   const loading=it.ledgers.some(l=>!(STMT[it.book+"||"+l]||{}).rows && !(STMT[it.book+"||"+l]||{}).err);
   const errs=it.ledgers.map(l=>(STMT[it.book+"||"+l]||{}).err).filter(Boolean);
-  let dr=0,cr=0; ents.forEach(e=>{const a=num(e.amount); if(a<0)dr+=-a; else cr+=a;});
-  const list = ents.length ? ents.map((e,ei)=>{ const a=num(e.amount), key=entryKey(e), n=rmsOf(it,key).length, f=fixOf(it,key);
-      const open = OPEN[it.key+"#"+key] ?? (f && !f.sure && stE(it,key)==="new");
-      return `<div class="ent ${n?'has':''}"><div class="top">
-          <span class="d">${dmy(e.date)}</span><span class="vt">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
-          <span class="part">${esc(e.other_side||"")}${it.ledgers.length>1?`<span class="under">${esc(e._ledger)}</span>`:""}</span>
-          <span class="am ${a<0?'dr':'cr'}">${esc(fmt(a))} ${a<0?"Dr":"Cr"}</span></div>
-        ${e.narration ? `<div class="nar"><b>Narration</b>${esc(e.narration)}</div>`
-          : e.other_side==="not open to you" ? `<div class="nar none"><b>Narration</b>Hidden — this voucher uses a ledger you don't have access to</div>`
-          : `<div class="nar none"><b>Narration</b>No narration in Tally</div>`}
-        ${fixBox(f)}
-        <div class="eact"><button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):(f&&!f.sure?"Answer":"Add remark")} ${open?"▲":"▼"}</button>
-          <span class="acts">${entryActions(it,ei,key,f)}</span></div>
-        ${open?thread(it,key,ei):""}</div>`;}).join("")
+  // the full account, like Tally's ledger: opening, every entry with a running balance, totals, closing
+  const book=DATA.books[bi];
+  let off=0;
+  const list = ents.length ? it.ledgers.map(led=>{
+      const rowsL=ents.filter(e=>e._ledger===led), start=off; off+=rowsL.length;
+      const lr=(book.rows||[]).find(r=>r.ledger===led), closing=lr?num(lr.closing):rowsL.reduce((x,e)=>x+num(e.amount),0);
+      const moved=rowsL.reduce((x,e)=>x+num(e.amount),0), opening=closing-moved;
+      let run=opening, dr=0, cr=0;
+      const body=rowsL.map((e,k)=>{ const ei=start+k, a=num(e.amount), key=entryKey(e), n=rmsOf(it,key).length, f=fixOf(it,key);
+        run+=a; if(a<0) dr+=-a; else cr+=a;
+        const open = OPEN[it.key+"#"+key] ?? (f && !f.sure && stE(it,key)==="new");
+        const parts=String(e.other_side||"").split(", ").filter(Boolean).map(p=>{
+          const has=(book.rows||[]).some(r=>r.ledger===p); if(!has) return esc(p);
+          let n2=LEDGERS_SEEN.indexOf(p); if(n2<0){ LEDGERS_SEEN.push(p); n2=LEDGERS_SEEN.length-1; }
+          return `<a class="plink" onclick="openLedger(${bi},${n2})">${esc(p)}</a>`; }).join(", ");
+        return `<div class="ent ${n?'has':''}">
+          <div class="stl">
+            <span class="sd">${dmy(e.date)}</span>
+            <span class="sp">${parts||"—"}</span>
+            <span class="sv">${esc(e.voucher_type)} ${esc(e.voucher_number||"")}</span>
+            <span class="sa dr">${a<0?esc(fmt(a)):""}</span>
+            <span class="sa cr">${a>0?esc(fmt(a)):""}</span>
+            <span class="sb">${esc(drcr(run))}</span>
+          </div>
+          ${e.narration ? `<div class="nar"><b>Narration</b>${esc(e.narration)}</div>`
+            : e.other_side==="not open to you" ? `<div class="nar none"><b>Narration</b>Hidden — this voucher uses a ledger you don't have access to</div>`
+            : `<div class="nar none"><b>Narration</b>No narration in Tally</div>`}
+          ${fixBox(f)}
+          <div class="eact"><button class="rbtn" onclick="toggleEntry(${idx},${ei})">${I.msg} ${n?n+" remark"+(n>1?"s":""):(f&&!f.sure?"Answer":"Add remark")} ${open?"▲":"▼"}</button>
+            <span class="acts">${entryActions(it,ei,key,f)}</span></div>
+          ${open?thread(it,key,ei):""}</div>`; }).join("");
+      return `${it.ledgers.length>1?`<div class="tbgh" style="border-top:1px solid var(--line)"><span>${esc(led)}</span><span>${esc(drcr(closing))}</span></div>`:""}
+        <div class="stl sth"><span>Date</span><span>Particulars</span><span>Vch Type · No.</span><span class="sa">Debit</span><span class="sa">Credit</span><span class="sb">Balance</span></div>
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Opening balance</b></span><span class="sv"></span><span class="sa"></span><span class="sa"></span><span class="sb"><b>${esc(drcr(opening))}</b></span></div>
+        ${body}
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Total</b></span><span class="sv"></span><span class="sa dr"><b>${esc(fmt(dr))}</b></span><span class="sa cr"><b>${esc(fmt(cr))}</b></span><span class="sb"></span></div>
+        <div class="stl sto"><span class="sd"></span><span class="sp"><b>Closing balance</b></span><span class="sv"></span><span class="sa"></span><span class="sa"></span><span class="sb"><b>${esc(drcr(closing))}</b></span></div>
+        ${rowsL.length>=1000?`<div class="anote" style="border:0">Showing the latest 1,000 entries; the opening balance shown is the balance just before them.</div>`:""}`;
+    }).join("")
     : loading ? `<div class="empty" style="color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-color:var(--line);border-top-color:var(--brand)"></span> Loading entries from Tally…</div>`
     : errs.length ? `<div class="empty" style="color:var(--red)">${esc(errs[0])}</div>`
-    : `<div class="empty" style="color:var(--muted)">No entries in this ledger.</div>`;
+    : `<div class="empty" style="color:var(--muted)">No entries in Tally for this account.</div>`;
   const itemFix=fixOf(it,""), fc=fixCounts(it);
   return `<div class="hero"><div class="in">
       <div class="topbar"><button class="back" onclick="go({book:${bi}${it.kind==="change"||view.from==="tb"?",tab:'tb'":""}})" aria-label="Back">${I.back}</button>
@@ -999,9 +1044,8 @@ function itemView(idx){
         ${thread(it,"",-1)}
       </div>
       <div class="panel up" style="animation-delay:80ms">
-        <div class="ph"><h3>Entries</h3><span class="hint">${ents.length?ents.length+" entries from Tally · each has its own fix":""}</span></div>
+        <div class="ph"><h3>All entries</h3><span class="hint">${ents.length?ents.length+" entries, as in Tally · tap a name to open that account":""}</span></div>
         ${list}
-        ${ents.length?`<div class="sum"><span>Total</span><span><b>${esc(fmt(dr))} Dr</b> · <b>${esc(fmt(cr))} Cr</b></span></div>`:""}
       </div>
     </div>`;
 }
