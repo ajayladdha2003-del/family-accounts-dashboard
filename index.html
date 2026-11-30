@@ -1068,14 +1068,15 @@ async function loadWA(quiet){
   catch(e){ WA.err=e.message; }
   try{ WA.ap = WA.d ? await rpc("ask_wa",{question:"approvals",params:{}}) : null; }catch(e){ WA.ap=null; }
   WA.loading=false;
-  if(view&&view.wa&&WA.d&&WA.d.can_see_chats&&WA.chats==null) loadChats();
+  // chat history refreshes with the rest of the page (it used to load once and then go stale)
+  if(view&&view.wa&&WA.d&&WA.d.can_see_chats) loadChats(true);
   // re-draw the page the person is on (the WhatsApp button and tab appear once the first load says they may see it)
   if(!busy&&!typing()) render();
 }
-async function loadChats(){
+async function loadChats(quiet){
   try{ WA.chats=await rpc("ask_wa",{question:"chats",params:{days:WA.chatDays,search:WA.chatQ}}); WA.chatErr=""; }
-  catch(e){ WA.chatErr=e.message; WA.chats=[]; }
-  render();
+  catch(e){ WA.chatErr=e.message; WA.chats=WA.chats||[]; }
+  if(!quiet||(!busy&&!typing())) render();
 }
 function openWA(){ go({wa:true}); }
 function setWA(k,v){ WA[k]=v; if(k==="chatDays"||k==="chatQ") loadChats(); else render(); }
