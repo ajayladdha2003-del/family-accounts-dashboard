@@ -788,7 +788,7 @@ function overview(){
   const who=titleCase(String(DATA.me||"").split("@")[0].replace(/[._-]+/g," ").replace(/\d+/g,"").trim()||"there");
   return `<div class="hero"><div class="in">
       <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
-        <div class="topacts"><button class="ghost-w" onclick="openHealth()">${I.check} Book health</button>${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>${WA.d?`<button class="ghost-w" onclick="openWA()">${I.wa} WhatsApp</button>`:""}
+        <div class="topacts"><button class="ghost-w" onclick="openHealth()">${I.check} Book health</button>${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openExpenses()">${I.wallet} Expenses</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>${WA.d?`<button class="ghost-w" onclick="openWA()">${I.wa} WhatsApp</button>`:""}
         <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div>
         <button class="ghost-w mobonly" onclick="signOut()" aria-label="Sign out">${I.logout}</button></div>
       <div class="greet">${greeting()},</div>
