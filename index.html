@@ -1376,10 +1376,10 @@ function waPick(sn, quiet){
   const p=(WAA.people||[]).find(x=>x.short_name===sn); if(!p) return;
   if(!quiet){ WAA.justAdded=null; WAA.msg=""; }
   WAA.sel=sn; WAA.add=null; WAA.chats=null; WAA.s=WAA.s&&quiet?WAA.s:waNewSched();
-  WAA.f={name:p.name||"", phone:p.phone?waPhone(p.phone):"", role:p.role, books:[...(p.books||[])], notes:p.notes||"", can_upload:!!p.can_upload};
+  WAA.f={name:p.name||"", phone:p.phone?waPhone(p.phone):"", role:p.role, books:[...(p.books||[])], notes:p.notes||"", can_upload:!!p.can_upload, can_expenses:!!p.can_expenses};
   if(!quiet) render();
 }
-function waStartAdd(){ WAA.sel=null; WAA.f=null; WAA.msg=""; WAA.justAdded=null; WAA.add={name:"", short_name:"", phone:"", role:"executive", books:[], notes:"", can_upload:false}; render(); }
+function waStartAdd(){ WAA.sel=null; WAA.f=null; WAA.msg=""; WAA.justAdded=null; WAA.add={name:"", short_name:"", phone:"", role:"executive", books:[], notes:"", can_upload:false, can_expenses:false}; render(); }
 // typing is kept in state, so the 30-second refresh never loses it
 function waSet(obj, k, v){ const o=WAA[obj]; if(!o) return; o[k]=v;
   if(obj==="add" && k==="name" && !o._shortTouched){ o.short_name=String(v).toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^[0-9]+/,"").slice(0,24); }
@@ -1388,7 +1388,7 @@ function waTick(obj, book, on){ const o=WAA[obj]; if(!o) return; o.books=o.books
 function waSay(m){ WAA.msg=m; render(); }
 async function waSave(){
   const f=WAA.f; if(!f||WAA.busy) return; WAA.busy=true; waSay("Saving…");
-  try{ await rpc("ask_wa",{question:"admin_save",params:{short_name:WAA.sel, name:f.name, phone:f.phone, role:f.role, books:f.role==="super_admin"?[]:f.books, notes:f.notes, can_upload:!!f.can_upload}});
+  try{ await rpc("ask_wa",{question:"admin_save",params:{short_name:WAA.sel, name:f.name, phone:f.phone, role:f.role, books:f.role==="super_admin"?[]:f.books, notes:f.notes, can_upload:!!f.can_upload, can_expenses:!!f.can_expenses}});
        WAA.msg="Saved. The bot uses it from the next message."; WAA.f=null; await loadWAA(); waPick(WAA.sel, true); }
   catch(e){ WAA.msg="Not saved: "+e.message; }
   WAA.busy=false; render();
@@ -1413,7 +1413,7 @@ async function waCreate(){
     const j=await r.json().catch(()=>({}));
     if(!j.ok) throw new Error(j.error||"The person could not be added.");
     // 2) WhatsApp number, role and notes
-    await rpc("ask_wa",{question:"admin_save",params:{short_name:a.short_name,name:a.name.trim(),phone:a.phone,role:a.role,books:a.role==="super_admin"?[]:a.books,notes:a.notes,can_upload:!!a.can_upload}});
+    await rpc("ask_wa",{question:"admin_save",params:{short_name:a.short_name,name:a.name.trim(),phone:a.phone,role:a.role,books:a.role==="super_admin"?[]:a.books,notes:a.notes,can_upload:!!a.can_upload,can_expenses:!!a.can_expenses}});
     WAA.add=null; await loadWAA(); waPick(a.short_name, true); WAA.justAdded=a.short_name;
     WAA.msg=`The bot answers ${waPhone(a.phone)} from now on.`+(j.password?` Dashboard login, only if they ever need it: ${a.short_name} / ${j.password} (shown once).`:"");
   }catch(e){ WAA.msg="Not added: "+e.message; }
@@ -1504,7 +1504,7 @@ function waAdminView(){
       <div class="waa-g2"><label>WhatsApp number<input class="tbq" value="${esc(a.phone)}" placeholder="98300 12345" oninput="waSet('add','phone',this.value)"></label>
       <label>Role${waRoleSel("add",a.role)}</label></div>
       ${waBookTicks("add",a.role)}
-${a.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${a.can_upload?"checked":""} onchange="waSet('add','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— kept in the separate Accounts Uploads, checked against Tally; can ask for them back</span></label>`}
+${a.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${a.can_upload?"checked":""} onchange="waSet('add','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— kept in the separate Accounts Uploads, checked against Tally; can ask for them back</span></label>`}<label class="waa-chk"><input type="checkbox" ${a.can_expenses?"checked":""} onchange="waSet('add','can_expenses',this.checked)"> Can use the Expenses dashboard <span class="last">— see spending and who owes whom, and settle up, like the owner</span></label>
       <label>Notes for the bot <span class="last">— optional; it follows these in every chat with this number</span><textarea oninput="waSet('add','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(a.notes)}</textarea></label>
       <div style="display:flex;gap:8px"><button class="btn pri" onclick="waCreate()" ${WAA.busy?"disabled":""}>Add person</button><button class="btn" onclick="WAA.add=null;render()">Cancel</button></div></div></div>`;
   } else if(WAA.sel && WAA.f){ const f=WAA.f, p=WAA.people.find(x=>x.short_name===WAA.sel)||{}, s=WAA.s||waNewSched();
@@ -1515,7 +1515,7 @@ ${a.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${a.can_
       <label>WhatsApp number<input class="tbq" value="${esc(f.phone)}" placeholder="98300 12345" oninput="waSet('f','phone',this.value)"></label></div>
       <label>Role${waRoleSel("f",f.role)}</label>
       ${waBookTicks("f",f.role)}
-${f.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${f.can_upload||f.role==="super_admin"?"checked":""} ${f.role==="super_admin"?"disabled":""} onchange="waSet('f','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— ${f.role==="super_admin"?"super admins always can":"kept in the separate Accounts Uploads, checked against Tally; can ask for them back"}</span></label>`}
+${f.role==="operator"?"":`<label class="waa-chk"><input type="checkbox" ${f.can_upload||f.role==="super_admin"?"checked":""} ${f.role==="super_admin"?"disabled":""} onchange="waSet('f','can_upload',this.checked)"> Can upload bank / card statements &amp; invoices <span class="last">— ${f.role==="super_admin"?"super admins always can":"kept in the separate Accounts Uploads, checked against Tally; can ask for them back"}</span></label>`}<label class="waa-chk"><input type="checkbox" ${f.can_expenses||f.role==="super_admin"?"checked":""} ${f.role==="super_admin"?"disabled":""} onchange="waSet('f','can_expenses',this.checked)"> Can use the Expenses dashboard <span class="last">— ${f.role==="super_admin"?"super admins always can":"see spending and who owes whom, and settle up, like the owner"}</span></label>
       <label>Notes for the bot <span class="last">— it follows these in every chat with this number; they can only make it stricter</span><textarea oninput="waSet('f','notes',this.value)" placeholder="Only raise D2D bills for him. Always reply in English.">${esc(f.notes)}</textarea></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="waSave()" ${WAA.busy?"disabled":""}>Save</button>
         ${p.active?`<button class="btn" style="color:var(--red)" onclick="waActive(false)">Switch number off</button>`:`<button class="btn" onclick="waActive(true)">Switch back on</button>`}
