@@ -61,6 +61,8 @@
   .sub{margin-top:6px;font-size:13.5px;opacity:.78;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
   .live{display:inline-flex;align-items:center;gap:6px}
   .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.25)}
+  .live.stale{color:#fbbf24;font-weight:600}
+  .live.stale .dot{background:#fbbf24;box-shadow:0 0 0 4px rgba(251,191,36,.25)}
 
   .wrap{max-width:880px;margin:-68px auto 0;padding:0 16px 56px;position:relative;z-index:2}
 
@@ -741,7 +743,25 @@ function signOut(msg){
   token=""; refreshTok=""; me=""; DATA=null; view=null; SHARED={}; REMARKS={}; STMT={}; OPEN={}; DRAFTS={}; ITEMS=[];
   signinView(typeof msg==="string"?msg:"");
 }
-const syncLine = () => `<span class="live"><span class="dot"></span>Live · updated ${esc(hhmm(lastSync))}</span>`;
+// Tally -> Supabase sync time: the OLDEST book's last good sync, so one stuck book is not hidden
+const SYNC_STALE_H = 3;
+function tallySync(){
+  const ts=(DATA&&DATA.books||[]).map(b=>b.last?new Date(b.last):null);
+  if(!ts.length) return null;
+  if(ts.some(t=>!t||isNaN(t))) return {never:true};
+  const t=new Date(Math.min(...ts)); return {t, h:(Date.now()-t)/36e5};
+}
+function syncWhen(t){
+  const today=new Date().toDateString()===t.toDateString();
+  return today ? hhmm(t) : t.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+", "+hhmm(t);
+}
+const syncLine = () => {
+  const s=tallySync(), tip=`Page refreshed ${hhmm(lastSync)}`;
+  if(!s) return `<span class="live" title="${esc(tip)}"><span class="dot"></span>Live · updated ${esc(hhmm(lastSync))}</span>`;
+  if(s.never) return `<span class="live stale" title="${esc(tip)}"><span class="dot"></span>A book has never synced from Tally</span>`;
+  const old=s.h>=SYNC_STALE_H, ago=s.h>=1?` · ${Math.floor(s.h)} h ago`:"";
+  return `<span class="live${old?" stale":""}" title="${esc(tip)}"><span class="dot"></span>Tally synced ${esc(syncWhen(s.t))}${old?esc(ago):""}</span>`;
+};
 
 // ---- render: overview · book · item (entries + remarks) · accountant list ----
 // view = null | {book:i} | {book:i, item:idx} | {acct:true}
