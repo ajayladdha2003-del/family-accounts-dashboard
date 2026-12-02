@@ -1106,12 +1106,14 @@ function acctView(){
 
 // ---- WhatsApp bot, view only: the WhatsApp tab + the "From WhatsApp · to do in Tally" box in the Accountant tab ----
 I.wa='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.8z"/><path d="M9 10c.5 2 2 3.5 4 4l1.2-1.2 2 1-.4 1.6c-3.5.4-7.6-3.6-7.2-7.2L10.2 7.8l1 2z"/></svg>';
-let WA = {d:null, err:"", loading:false, status:"all", book:"all", chats:null, chatQ:"", chatDays:7, chatErr:"", copy:[]};
+let WA = {d:null, err:"", loading:false, status:"all", book:"all", chats:null, chatQ:"", chatDays:7, chatErr:"", copy:[], daily:null, act:null, actDays:1, actWho:"", actErr:""};
 async function loadWA(quiet){
   if(!quiet){ WA.loading=true; if(view&&view.wa) render(); }
   try{ WA.d = await rpc("ask_wa",{question:"overview",params:{}}); WA.err=""; }
   catch(e){ WA.err=e.message; }
   try{ WA.ap = WA.d ? await rpc("ask_wa",{question:"approvals",params:{}}) : null; }catch(e){ WA.ap=null; }
+  // owners: the daily Tally reports and who did what (the database refuses anyone else)
+  if(WA.d&&DATA&&DATA.power==="super_admin"){ try{ WA.daily=await rpc("ask_wa",{question:"daily",params:{}}); }catch(e){ WA.daily=null; } loadAct(true); }
   WA.loading=false;
   // chat history refreshes with the rest of the page (it used to load once and then go stale)
   if(view&&view.wa&&WA.d&&WA.d.can_see_chats) loadChats(true);
@@ -1206,6 +1208,12 @@ function expCss(){ return `<style>
 .xtags .tag.cat{background:rgba(43,179,137,.16);color:#2bb389}.xtags .tag.split{background:rgba(224,123,57,.16);color:#e07b39}
 @media(max-width:460px){.xtiles{grid-template-columns:1fr 1fr}}
 </style>`; }
+async function loadAct(quiet){
+  const from=new Date(Date.now()+5.5*3600e3-(WA.actDays-1)*864e5).toISOString().slice(0,10);
+  try{ WA.act=await rpc("ask_wa",{question:"activity",params:{from,who:WA.actWho}}); WA.actErr=""; }catch(e){ WA.actErr=e.message; WA.act=WA.act||[]; }
+  if(!quiet||(!busy&&!typing())) render();
+}
+function setAct(k,v){ WA[k]=v; loadAct(); }
 function openWA(){ go({wa:true}); }
 function setWA(k,v){ WA[k]=v; if(k==="chatDays"||k==="chatQ") loadChats(); else render(); }
 // a 2-minute private link, made only if the database says this person may open the file
@@ -1353,7 +1361,31 @@ function whatsappView(){
       :`<div class="empty">${I.party} No AI use recorded this month yet.</div>`}
       <div class="wa-note">Limits: 100 messages a person a day; after 3 off-topic questions in a day the bot stops replying to them.</div></div>`;
   }
-  return top+`<div class="wrap">${kp}${todo}${waiting}${bills}${gstP}${ai}${chats}</div>`;
+  // owners: the 8 pm Tally report (PDF + Tally Posting Book) and who did what
+  let daily="", act="";
+  if(Array.isArray(WA.daily)){
+    const dl=WA.daily, sentTo=s=>(s||[]).map(v=>(v.delivered?"✓ ":"⏳ ")+person(v.name)).join(", ");
+    daily=`<div class="panel up" style="animation-delay:125ms"><div class="ph"><h3>Daily Tally report</h3>${waPill("8 pm to Sagar","var(--blue)","var(--blue-bg)")}</div>
+      ${dl.length?dl.map(r=>`<div class="wa-row"><b class="wa-no">${esc(dmy(r.day))}</b>
+        <div style="flex:1;min-width:0"><div>${r.quiet?"Nothing new":`${r.approved} approved · ${r.to_post} to post · ${r.new_ledgers} new ledgers${r.changed?` · ${r.changed} changed`:""}${r.cancels?` · ${r.cancels} cancel`:""}${r.uploads?` · ${r.uploads} uploads`:""}`}</div>
+          <div class="last">${(r.sent||[]).length?"Sent: "+esc(sentTo(r.sent)):"Not sent yet"}</div></div>
+        ${r.pdf_path?`<button class="btn" onclick="openFile('inbox','${esc(r.pdf_path)}')">PDF</button>`:""}${r.xlsx_path?`<button class="btn" onclick="openFile('inbox','${esc(r.xlsx_path)}')">Excel</button>`:""}</div>`).join("")
+      :`<div class="empty">${I.party} The first report is made at 8 pm.</div>`}
+      <div class="wa-note">⏳ = WhatsApp's 24-hour window was closed; it goes out with Sagar's next message.</div></div>`;
+  }
+  if(Array.isArray(WA.act)||WA.actErr){
+    const achip=(v,l)=>`<button class="chip ${WA.actDays===v?"on":""}" onclick="setAct('actDays',${v})">${l}</button>`;
+    const what=a=>String(a.what||"").replace(/_/g," ").replace(/^(insert|update|delete) (\w+)\.(\w+)/,(m,o,s,tb)=>({insert:"added",update:"changed",delete:"removed"}[o])+" "+tb.replace(/_/g," "));
+    const det=a=>{ const d=a.detail||{}; if(d.before&&d.after){ const ch=["party","bill_date","total","narration"].filter(k=>JSON.stringify(d.before[k])!==JSON.stringify(d.after[k])).map(k=>`${k.replace("_"," ")}: ${d.before[k]??"-"} → ${d.after[k]??"-"}`); return ch.join(" · ")||"lines changed"; }
+      if(d.from&&d.to) return `${d.from} → ${d.to}`; if(d.reason) return d.reason; if(d.changed) return "changed: "+(d.changed||[]).join(", "); return ""; };
+    act=`<div class="panel up" style="animation-delay:135ms"><div class="ph"><h3>Who did what</h3>${waPill("Owners only","var(--violet)","var(--violet-bg)")}</div>
+      <div class="wa-chips">${achip(1,"Today")}${achip(7,"7 days")}${achip(30,"30 days")}
+        <input placeholder="Person's name" value="${esc(WA.actWho)}" onkeydown="if(event.key==='Enter')setAct('actWho',this.value)" style="margin-left:auto;max-width:180px"></div>
+      ${WA.actErr?`<div class="empty" style="color:var(--red)">${esc(WA.actErr)}</div>`:!WA.act.length?`<div class="empty">${I.party} Nothing in this period.</div>`
+        :WA.act.map(a=>`<div class="wa-chat in"><div class="atime">${esc(new Date(a.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}))}</div>
+          <div><b>${esc(person(a.who))}</b> ${esc(what(a))}${a.about?` · <span class="bk">${esc(a.about)}</span>`:""}${det(a)?`<div class="wa-msg">${esc(det(a))}</div>`:""}</div></div>`).join("")}</div>`;
+  }
+  return top+`<div class="wrap">${kp}${todo}${waiting}${bills}${gstP}${daily}${act}${ai}${chats}</div>`;
 }
 
 // ---- WhatsApp admin (super-admins): people, roles, notes for the bot, scheduled messages ----
