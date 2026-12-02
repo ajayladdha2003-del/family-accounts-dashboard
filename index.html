@@ -1154,7 +1154,7 @@ async function loadWA(quiet){
   catch(e){ WA.err=e.message; }
   try{ WA.ap = WA.d ? await rpc("ask_wa",{question:"approvals",params:{}}) : null; }catch(e){ WA.ap=null; }
   // owners: the daily Tally reports and who did what (the database refuses anyone else)
-  if(WA.d&&DATA&&DATA.power==="super_admin"){ try{ WA.daily=await rpc("ask_wa",{question:"daily",params:{}}); }catch(e){ WA.daily=null; } loadAct(true); }
+  if(WA.d&&DATA&&DATA.power==="super_admin"){ try{ WA.daily=await rpc("ask_wa",{question:"daily",params:{}}); }catch(e){ WA.daily=null; } try{ WA.health=await rpc("ask_wa",{question:"health",params:{}}); }catch(e){ WA.health=null; } loadAct(true); }
   WA.loading=false;
   // chat history refreshes with the rest of the page (it used to load once and then go stale)
   if(view&&view.wa&&WA.d&&WA.d.can_see_chats) loadChats(true);
@@ -1402,6 +1402,15 @@ function whatsappView(){
       :`<div class="empty">${I.party} No AI use recorded this month yet.</div>`}
       <div class="wa-note">Limits: 100 messages a person a day; after 3 off-topic questions in a day the bot stops replying to them.</div></div>`;
   }
+  // owners: system health (the watchdog checks every 15 minutes and tells Sagar on WhatsApp when something breaks)
+  let health="";
+  if(WA.health&&Array.isArray(WA.health.checks)){
+    const HL={tally_pc:"Tally computer",tally_open:"Tally",books_loaded:"Books in Tally",sync:"Hourly sync",whatsapp:"WhatsApp",ai:"AI credit",posts:"Posting into Tally",space:"Database space"};
+    const nb=WA.health.checks.filter(c=>c.status==="bad").length;
+    health=`<div class="panel up" style="animation-delay:30ms"><div class="ph"><h3>System health</h3>${nb?waPill(nb+" need attention","var(--red)","var(--red-bg)"):waPill("All working","var(--green)","var(--green-bg)")}</div>
+      ${WA.health.checks.length?WA.health.checks.map(c=>`<div class="wa-row"><span style="color:${c.status==="ok"?"var(--green)":"var(--red)"}">${c.status==="ok"?I.check:"✖"}</span><div style="flex:1;min-width:0"><b>${esc(HL[c.key]||c.key)}</b><div class="last">${esc(c.detail||"")}${c.status==="bad"?` · since ${esc(ago(c.since))}`:""}</div></div></div>`).join(""):`<div class="empty">The first check runs within 15 minutes.</div>`}
+      <div class="wa-note">Checked ${WA.health.checked_at?esc(ago(WA.health.checked_at)):"—"}. Problems are sent to Sagar on WhatsApp.</div></div>`;
+  }
   // owners: the 8 pm Tally report (PDF + Tally Posting Book) and who did what
   let daily="", act="";
   if(Array.isArray(WA.daily)){
@@ -1426,7 +1435,7 @@ function whatsappView(){
         :WA.act.map(a=>`<div class="wa-chat in"><div class="atime">${esc(new Date(a.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"numeric",minute:"2-digit"}))}</div>
           <div><b>${esc(person(a.who))}</b> ${esc(what(a))}${a.about?` · <span class="bk">${esc(a.about)}</span>`:""}${det(a)?`<div class="wa-msg">${esc(det(a))}</div>`:""}</div></div>`).join("")}</div>`;
   }
-  return top+`<div class="wrap">${kp}${todo}${waiting}${bills}${gstP}${daily}${act}${ai}${chats}</div>`;
+  return top+`<div class="wrap">${health}${kp}${todo}${waiting}${bills}${gstP}${daily}${act}${ai}${chats}</div>`;
 }
 
 // ---- WhatsApp admin (super-admins): people, roles, notes for the bot, scheduled messages ----
