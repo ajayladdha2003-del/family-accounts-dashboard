@@ -496,8 +496,21 @@ const I = {
 };
 
 // ---- sign-in session: keep it alive while the page is open ----
+// Survives a refresh of THIS tab only (sessionStorage): closing the tab or browser signs you out.
+// Saved only after a full sign-in (two-step code included), so a refresh cannot skip the code.
+const SS_KEY="fa_session"; let persist=false;
+function storeSession(){ if(!persist) return; try{ sessionStorage.setItem(SS_KEY, JSON.stringify({rt:refreshTok, me})); }catch(e){} }
+function forgetSession(){ persist=false; try{ sessionStorage.removeItem(SS_KEY); }catch(e){} }
+function signedIn(){ persist=true; storeSession(); loadData(); }
+async function resumeSession(){
+  let saved=null; try{ saved=JSON.parse(sessionStorage.getItem(SS_KEY)||"null"); }catch(e){}
+  if(!saved||!saved.rt) return false;
+  try{ const s=await http("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:saved.rt},true);
+       me=saved.me||""; persist=true; keepSession(s); loadData(); return true; }
+  catch(e){ forgetSession(); return false; }
+}
 function keepSession(s){
-  token=s.access_token||token; refreshTok=s.refresh_token||refreshTok;
+  token=s.access_token||token; refreshTok=s.refresh_token||refreshTok; storeSession();
   clearTimeout(tokTimer);
   const ms=Math.max(60, (Number(s.expires_in)||3600)-120)*1000;
   tokTimer=setTimeout(renew, ms);
@@ -724,7 +737,7 @@ function signinView(err){
       keepSession(s); me=n;
       const u=await http("/auth/v1/user","GET");
       const f=(u.factors||[]).find(x=>x.factor_type==="totp"&&x.status==="verified");
-      if(f){factorId=f.id; codeView();} else loadData();
+      if(f){factorId=f.id; codeView();} else signedIn();
     }catch(e){ signinView(e.message); }
   });
 }
@@ -741,13 +754,13 @@ function codeView(err){
     const code=document.getElementById("c").value, f="/auth/v1/factors/"+encodeURIComponent(factorId);
     const btn=document.getElementById("go"); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Checking…';
     try{ const ch=await http(f+"/challenge","POST",{});
-      keepSession(await http(f+"/verify","POST",{challenge_id:ch.id,code})); loadData();
+      keepSession(await http(f+"/verify","POST",{challenge_id:ch.id,code})); signedIn();
     }catch(e){ codeView(e.message); }
   });
 }
 function signOut(msg){
   if(token) fetch(BASE+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token}}).catch(()=>{});
-  clearTimeout(tokTimer); clearInterval(pollTimer); clearInterval(booksTimer);
+  clearTimeout(tokTimer); clearInterval(pollTimer); clearInterval(booksTimer); forgetSession();
   token=""; refreshTok=""; me=""; DATA=null; view=null; SHARED={}; REMARKS={}; STMT={}; OPEN={}; DRAFTS={}; ITEMS=[];
   signinView(typeof msg==="string"?msg:"");
 }
@@ -1849,7 +1862,11 @@ function copyList(i){const b=DATA.books[i];const raised=raisedRows().filter(x=>x
 (async()=>{
   try{ const r=await fetch(BASE+"/functions/v1/tally/signin").then(x=>x.ok?x.json():null).catch(()=>null);
     if(!r||!/^sb_publishable_/.test(r.key||"")){ el().innerHTML='<div class="auth"><div class="center">Cannot reach the server. Reload in a minute.</div></div>'; return; }
-    KEY=r.key; signinView();
+    KEY=r.key;
+    let saved=false; try{ saved=!!sessionStorage.getItem(SS_KEY); }catch(e){}
+    if(saved){ el().innerHTML='<div class="auth"><div class="center"><div class="loader"><div class="spin"></div>Signing you back in…</div></div></div>';
+      if(await resumeSession()) return; }
+    signinView();
   }catch(e){ el().innerHTML='<div class="auth"><div class="center">Cannot reach the server.</div></div>'; }
 })();
 </script>
