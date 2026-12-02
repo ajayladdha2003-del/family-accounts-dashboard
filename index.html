@@ -350,7 +350,15 @@
   .tbm.green{background:var(--green-bg);color:var(--green)} .tbm.green svg{width:11px;height:11px}
   .tbm.amber{background:var(--amber)} .tbm.blue{background:var(--blue)}
   .under.amber{color:var(--amber)} .under.blue{color:var(--blue)} .under.green{color:var(--green)}
-  .topacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+  .brand{white-space:nowrap;flex-shrink:0}
+  .topacts .ghost-w{font-size:12.5px;padding:6px 11px;border-radius:999px;gap:5px;white-space:nowrap;
+    background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
+  .topacts .ghost-w:hover{background:rgba(255,255,255,.2)}
+  .topacts .ghost-w svg{width:14px;height:14px}
+  .topacts .ghost-w.so{width:32px;height:32px;padding:0;justify-content:center;border-radius:50%}
+  .topacts .ghost-w.so:hover{background:rgba(248,113,113,.25);border-color:rgba(248,113,113,.5)}
+  @media (max-width:920px){ .topacts .ghost-w:not(.so) svg{display:none} .topacts .ghost-w:not(.so){padding:6px 10px} .topacts{gap:5px} }
   .mobonly,.tabbar,.mcount{display:none}
   @media (max-width:640px){
     .topacts{display:none}
@@ -809,7 +817,7 @@ function overview(){
   return `<div class="hero"><div class="in">
       <div class="topbar"><div class="brand"><div class="logo">₹</div>Family accounts</div>
         <div class="topacts"><button class="ghost-w" onclick="openHealth()">${I.check} Book health</button>${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openActivity()">${I.shield} Who did what</button>`:""}${DATA.power==="super_admin"?`<button class="ghost-w" onclick="openExpenses()">${I.wallet} Expenses</button>`:""}<button class="ghost-w" onclick="go({acct:true})">${I.books} Accountant list</button>${WA.d?`<button class="ghost-w" onclick="openWA()">${I.wa} WhatsApp</button>`:""}
-        <button class="ghost-w" onclick="signOut()">${I.logout} Sign out</button></div>
+        <button class="ghost-w so" onclick="signOut()" title="Sign out" aria-label="Sign out">${I.logout}</button></div>
         <button class="ghost-w mobonly" onclick="signOut()" aria-label="Sign out">${I.logout}</button></div>
       <div class="greet">${greeting()},</div>
       <div class="h1">${esc(who)}</div>
