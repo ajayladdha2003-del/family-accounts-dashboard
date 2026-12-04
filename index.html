@@ -1629,7 +1629,7 @@ async function loadActivity(){
 function openSys(){ go({sys:true}); loadSys(); }
 async function loadSys(){ try{ WA.health=await rpc("ask_wa",{question:"health",params:{}}); WA.healthErr=""; }catch(e){ WA.healthErr=e.message; } if(view&&view.sys&&!busy&&!typing()) render(); }
 function sysView(){
-  const H=WA.health, HL={tally_pc:"Tally computer",tally_open:"Tally",books_loaded:"Books in Tally",sync:"Hourly sync",whatsapp:"WhatsApp",ai:"AI credit",posts:"Posting into Tally",space:"Database space"};
+  const H=WA.health, HL={tally_pc:"Tally computer",tally_open:"Tally",books_loaded:"Books in Tally",sync:"Hourly sync",whatsapp:"WhatsApp",ai:"AI credit",posts:"Posting into Tally",space:"Database space",approvals:"Bill approval"};
   const cs=H&&Array.isArray(H.checks)?H.checks:[], nb=cs.filter(c=>c.status==="bad").length;
   const top=`<div class="hero"><div class="in"><div class="topbar"><button class="back" onclick="go(null)" aria-label="Back">${I.back}</button><button class="ghost-w" onclick="loadSys()">Refresh</button></div>
     <div class="greet" style="margin-top:20px">Sagar and Ajay only</div><div class="h1">System health</div>
