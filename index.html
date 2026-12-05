@@ -1268,6 +1268,16 @@ async function openFile(bucket, path){
     if(w) w.location=j.url; else location.href=j.url;
   }catch(e){ if(w) w.close(); toast(e.message); }
 }
+// (5 Dec 2026) send an approved bill's PDF again, on WhatsApp, to the person who raised it — works even when the bot's chat is stuck
+async function waResend(id){
+  if(!confirm("Send bill #"+id+" again on WhatsApp to the person who raised it?")) return;
+  const call=()=>fetch(BASE+"/functions/v1/whatsapp?resend=1",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({bill_id:id})});
+  try{ let r=await call(); if(r.status===401 && await renew()) r=await call();
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok) throw new Error(j.error||"Could not send the bill.");
+    toast("Sent ✅ to "+(j.to||"the person who raised it"));
+  }catch(e){ toast(e.message); }
+}
 // approve / reject a waiting bill: the database checks this person may; the bot then sends the PDF and tells the raiser on WhatsApp
 async function waDecide(id, decision){
   if(WA.deciding) return;
@@ -1373,7 +1383,7 @@ function whatsappView(){
         <div style="flex:1;min-width:0"><div>${esc(b.party)}${b.party_new?" "+waPill("new customer","var(--blue)","var(--blue-bg)"):""}${b.credit_note_asked?" "+waPill("credit note","var(--amber)","var(--amber-bg)"):""}</div>
           <div class="last">${esc(waBook(b.book))} · ${dmy(b.bill_date)} · ${esc(person(b.raised_name))}${b.decided_name?" → "+esc(person(b.decided_name)):""}</div></div>
         ${waPill(s[0],s[1],s[2])}<span class="amt" style="${test||b.status==="cancelled"?"color:var(--muted);text-decoration:line-through":""}">${fmt(b.total)}</span>
-        ${b.pdf_path&&(b.status==="approved"||b.status==="cancelled")?`<button class="btn" onclick="openFile('bills','${esc(b.status==="cancelled"?b.pdf_path.replace(/\.pdf$/,"-CANCELLED.pdf"):b.pdf_path)}')">PDF</button>`:`<span class="wa-act"></span>`}</div>`; }).join("")
+        ${b.pdf_path&&(b.status==="approved"||b.status==="cancelled")?`<button class="btn" onclick="openFile('bills','${esc(b.status==="cancelled"?b.pdf_path.replace(/\.pdf$/,"-CANCELLED.pdf"):b.pdf_path)}')">PDF</button>`:`<span class="wa-act"></span>`}${b.status==="approved"&&DATA&&DATA.power==="super_admin"?` <button class="btn" title="Send the PDF on WhatsApp to the person who raised it" onclick="waResend(${b.bill_id})">Send</button>`:""}</div>`; }).join("")
       :`<div class="empty">${I.party} No bills here.</div>`}</div>`;
   const cell=(f,due)=> f ? `${waPill("Filed"+(f.filed_on?" "+dmy(f.filed_on):""),"var(--green)","var(--green-bg)")}${f.arn?` <span class="bk">ARN ${esc(f.arn)}</span>`:""}${f.doc_path?` <button class="link" onclick="openFile('inbox','${esc(f.doc_path)}')">acknowledgement</button>`:""}`
     : due<today ? waPill("Not recorded","var(--red)","var(--red-bg)") : `<span class="bk">due ${dmy(due)}</span>`;
